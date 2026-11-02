@@ -45,7 +45,8 @@ export const en = {
   "settings.account": "Account",
   "settings.switch": "Switch",
   "settings.languageSystem": "System ({name})",
-  "settings.poweredBy": "Powered by Studio Platform",
+  "settings.poweredBy": "Powered by Aretigo",
+  "brand.slogan": "Excellence in Motion",
   "settings.mondayStart": "Week starts on Monday",
 
   "account.appearance": "Appearance",

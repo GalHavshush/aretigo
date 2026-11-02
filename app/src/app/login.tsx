@@ -64,6 +64,9 @@ export default function Login() {
           <Text variant="display" color="onAccent">
             {t("login.title")}
           </Text>
+          <Text variant="eyebrow" color="onAccent">
+            {t("brand.slogan")}
+          </Text>
         </Hero>
         <Sheet>
           <TextField
