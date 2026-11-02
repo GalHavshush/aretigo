@@ -201,12 +201,13 @@ function Details({ session, stale, rsvp, attend, cancel, remove }: DetailsProps)
           seatsLeft={session.seats_left}
         />
 
-        {session.preview && (
+        {(session.class_type_description || session.preview) && (
           <View style={[styles.about, { backgroundColor: colors.surface, borderColor: colors.border }]}>
             <Text variant="eyebrow" color="textMuted">
               {t("session.about")}
             </Text>
-            <Text>{session.preview}</Text>
+            {session.class_type_description && <Text>{session.class_type_description}</Text>}
+            {session.preview && <Text>{session.preview}</Text>}
           </View>
         )}
 

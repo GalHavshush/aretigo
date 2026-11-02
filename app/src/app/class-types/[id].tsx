@@ -102,6 +102,14 @@ function Form({ type, types }: { type: ClassType | undefined; types: ReturnType<
           maxLength={100}
           editable={!busy}
         />
+        <TextField
+          label={t("classTypes.description")}
+          value={form.description}
+          onChangeText={(description) => setForm({ ...form, description })}
+          multiline
+          maxLength={2000}
+          editable={!busy}
+        />
         <View style={styles.group}>
           <Text variant="label">{t("classTypes.mode")}</Text>
           <View style={styles.chips}>
