@@ -5,8 +5,8 @@ import type { ClassColour } from "@/theme/tokens";
 
 export type ClassType = components["schemas"]["ClassTypeOut"];
 export type Mode = "rsvp" | "booking";
-export type ClassTypeForm = { name: string; mode: Mode; colour: ClassColour };
-export type ClassTypeBody = { name: string; attendance_mode?: Mode; colour?: ClassColour };
+export type ClassTypeForm = { name: string; mode: Mode; colour: ClassColour; description: string };
+export type ClassTypeBody = { name: string; attendance_mode?: Mode; colour?: ClassColour; description?: string };
 
 /** The list is fetched with the archived ones; active first-class, archived kept apart (already sorted by name). */
 export const splitTypes = (types: ClassType[]) => ({
@@ -21,7 +21,12 @@ export function typeRows(t: Translator, types: ClassType[], series: { class_type
   return types.map((c) => {
     const weekly = series.filter((s) => s.class_type_id === c.id).length;
     const mode = t(c.attendance_mode === "booking" ? "classTypes.booking" : "classTypes.rsvp");
-    return { id: c.id, name: c.name, colour: c.colour, note: weekly > 0 ? `${mode} \u00b7 ${t.count("classTypes.weekly", weekly)}` : mode };
+    return {
+      id: c.id,
+      name: c.name,
+      colour: c.colour,
+      note: weekly > 0 ? `${mode} \u00b7 ${t.count("classTypes.weekly", weekly)}` : mode,
+    };
   });
 }
 
@@ -29,21 +34,31 @@ export const typeForm = (type: ClassType | undefined): ClassTypeForm => ({
   name: type?.name ?? "",
   mode: type?.attendance_mode === "booking" ? "booking" : "rsvp",
   colour: (type?.colour ?? "orange") as ClassColour,
+  description: type?.description ?? "",
 });
 
 /** Booking is offered when the studio has the module, or when the type already is one (so it shows as chosen). */
 export const modeChoices = (modules: string[], current: Mode): Mode[] =>
   modules.includes("booking") || current === "booking" ? ["rsvp", "booking"] : ["rsvp"];
 
-/** The body of POST (type undefined) or PUT: the name, and the mode and colour only when new (and not the default) or changed. Null = nothing to save. */
+/** The body of POST (type undefined) or PUT: the name, and the mode, colour and description only when new (and not the default) or changed. Empty text clears the description. Null = nothing to save. */
 export function toBody(form: ClassTypeForm, type: ClassType | undefined): ClassTypeBody | null {
   const name = form.name.trim();
   if (name === "") return null;
   const was = typeForm(type);
-  if (type && name === type.name && form.mode === was.mode && form.colour === was.colour) return null;
+  const description = form.description.trim();
+  if (
+    type &&
+    name === type.name &&
+    form.mode === was.mode &&
+    form.colour === was.colour &&
+    description === was.description
+  )
+    return null;
   const body: ClassTypeBody = { name };
   if (form.mode !== was.mode) body.attendance_mode = form.mode;
   if (form.colour !== was.colour) body.colour = form.colour;
+  if (description !== was.description) body.description = description;
   return body;
 }
 

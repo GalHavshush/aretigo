@@ -190,6 +190,7 @@ export const en = {
   "classTypes.formNew": "New class type",
   "classTypes.formEdit": "Edit class type",
   "classTypes.name": "Name",
+  "classTypes.description": "What members see",
   "classTypes.mode": "How people join",
   "classTypes.rsvp": "RSVP",
   "classTypes.colour": "Colour on the schedule",

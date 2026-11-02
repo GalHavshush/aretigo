@@ -37,34 +37,55 @@ test("booking is offered only with the module, or when the type already is one",
 });
 
 test("a new type sends the name, and the mode only when it is not the default", () => {
-  expect(toBody({ name: "  Pilates ", mode: "rsvp", colour: "orange" }, undefined)).toEqual({ name: "Pilates" });
-  expect(toBody({ name: "Pilates", mode: "booking", colour: "orange" }, undefined)).toEqual({
+  expect(toBody({ name: "  Pilates ", mode: "rsvp", colour: "orange", description: "" }, undefined)).toEqual({
+    name: "Pilates",
+  });
+  expect(toBody({ name: "Pilates", mode: "booking", colour: "orange", description: "" }, undefined)).toEqual({
     name: "Pilates",
     attendance_mode: "booking",
   });
-  expect(toBody({ name: "   ", mode: "rsvp", colour: "orange" }, undefined)).toBeNull();
+  expect(toBody({ name: "   ", mode: "rsvp", colour: "orange", description: "" }, undefined)).toBeNull();
 });
 
 test("an edit sends only what changed, and nothing when nothing did", () => {
   const yoga = type();
 
   expect(toBody(typeForm(yoga), yoga)).toBeNull();
-  expect(toBody({ name: " Yoga ", mode: "rsvp", colour: "orange" }, yoga)).toBeNull();
-  expect(toBody({ name: "Hot yoga", mode: "rsvp", colour: "orange" }, yoga)).toEqual({ name: "Hot yoga" });
-  expect(toBody({ name: "Yoga", mode: "booking", colour: "orange" }, yoga)).toEqual({
+  expect(toBody({ name: " Yoga ", mode: "rsvp", colour: "orange", description: "" }, yoga)).toBeNull();
+  expect(toBody({ name: "Hot yoga", mode: "rsvp", colour: "orange", description: "" }, yoga)).toEqual({
+    name: "Hot yoga",
+  });
+  expect(toBody({ name: "Yoga", mode: "booking", colour: "orange", description: "" }, yoga)).toEqual({
     name: "Yoga",
     attendance_mode: "booking",
   });
 });
 
 test("the colour is sent when it differs: from the default on a new type, from the current one on an edit", () => {
-  expect(toBody({ name: "Pilates", mode: "rsvp", colour: "blue" }, undefined)).toEqual({
+  expect(toBody({ name: "Pilates", mode: "rsvp", colour: "blue", description: "" }, undefined)).toEqual({
     name: "Pilates",
     colour: "blue",
   });
   const yoga = type({ colour: "green" });
   expect(toBody(typeForm(yoga), yoga)).toBeNull();
   expect(toBody({ ...typeForm(yoga), colour: "peach" }, yoga)).toEqual({ name: "Yoga", colour: "peach" });
+});
+
+test("the description is sent when new or changed, and empty text clears it", () => {
+  expect(toBody({ name: "Pilates", mode: "rsvp", colour: "orange", description: " Bring a mat. " }, undefined)).toEqual(
+    {
+      name: "Pilates",
+      description: "Bring a mat.",
+    },
+  );
+  const yoga = type({ description: "Bring a mat." });
+  expect(toBody(typeForm(yoga), yoga)).toBeNull();
+  expect(toBody({ ...typeForm(yoga), description: "Shoes provided." }, yoga)).toEqual({
+    name: "Yoga",
+    description: "Shoes provided.",
+  });
+  expect(toBody({ ...typeForm(yoga), description: "  " }, yoga)).toEqual({ name: "Yoga", description: "" });
+  expect(typeForm(type()).description).toBe("");
 });
 
 test("a row carries its type's colour", () => {
