@@ -92,9 +92,16 @@ class ClassType(Base):
     # "rsvp" (a plan, step 20) or "booking" (capacity and waitlist, steps 24-25). "booking" can only be
     # set in a studio that has the booking module on (app/class_types.py); for now it is stored only.
     attendance_mode: Mapped[str] = mapped_column(server_default="rsvp")
+    # One of a fixed palette (app/class_types.py `COLOURS`), stored as a name so the app can pick
+    # the shade for light and dark mode. Existing and new types start as "orange".
+    colour: Mapped[str] = mapped_column(server_default="orange")
     __table_args__ = (
         CheckConstraint(
             "attendance_mode IN ('rsvp', 'booking')", name="ck_class_types_attendance_mode"
+        ),
+        CheckConstraint(
+            "colour IN ('orange', 'peach', 'blue', 'green', 'purple', 'grey')",
+            name="ck_class_types_colour",
         ),
         # Redundant with the primary key, but a composite foreign key needs it as its target (27b).
         UniqueConstraint("tenant_id", "id", name="uq_class_types_tenant_id_id"),
