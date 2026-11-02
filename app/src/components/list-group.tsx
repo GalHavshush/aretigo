@@ -36,12 +36,14 @@ type RowProps = {
   danger?: boolean;
   note?: string; // a second, smaller line under the label
   muted?: boolean; // a row that is set aside (archived)
+  left?: ReactNode; // before the label: a colour dot
   plain?: boolean; // a button without a chevron: Sign out
 };
 
-export function ListRow({ label, value, note, muted, onPress, right, danger, plain }: RowProps) {
+export function ListRow({ label, value, note, muted, onPress, right, danger, plain, left }: RowProps) {
   const body = (
     <>
+      {left}
       <View style={styles.label}>
         <Text color={danger ? "danger" : muted ? "textMuted" : "text"}>{label}</Text>
         {note && (

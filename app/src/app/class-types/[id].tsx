@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useSession } from "@/auth/session";
 import { Button } from "@/components/button";
 import { ChoiceChip } from "@/components/choice-chip";
+import { ColourPicker } from "@/components/colour-picker";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
@@ -113,6 +114,10 @@ function Form({ type, types }: { type: ClassType | undefined; types: ReturnType<
               />
             ))}
           </View>
+        </View>
+        <View style={styles.group}>
+          <Text variant="label">{t("classTypes.colour")}</Text>
+          <ColourPicker value={form.colour} onChange={(colour) => !busy && setForm({ ...form, colour })} />
         </View>
         {message && (
           <Text color="danger" accessibilityRole="alert">

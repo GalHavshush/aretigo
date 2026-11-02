@@ -1,6 +1,15 @@
 import { makeTranslator } from "@/i18n/translate";
 
-import { modeChoices, splitTypes, toBody, typeRows, typeForm, typeMessage, typeOutcome, type ClassType } from "./class-types";
+import {
+  modeChoices,
+  splitTypes,
+  toBody,
+  typeRows,
+  typeForm,
+  typeMessage,
+  typeOutcome,
+  type ClassType,
+} from "./class-types";
 
 const t = makeTranslator("en");
 const type = (over: Partial<ClassType> = {}): ClassType => ({
@@ -27,18 +36,38 @@ test("booking is offered only with the module, or when the type already is one",
 });
 
 test("a new type sends the name, and the mode only when it is not the default", () => {
-  expect(toBody({ name: "  Pilates ", mode: "rsvp" }, undefined)).toEqual({ name: "Pilates" });
-  expect(toBody({ name: "Pilates", mode: "booking" }, undefined)).toEqual({ name: "Pilates", attendance_mode: "booking" });
-  expect(toBody({ name: "   ", mode: "rsvp" }, undefined)).toBeNull();
+  expect(toBody({ name: "  Pilates ", mode: "rsvp", colour: "orange" }, undefined)).toEqual({ name: "Pilates" });
+  expect(toBody({ name: "Pilates", mode: "booking", colour: "orange" }, undefined)).toEqual({
+    name: "Pilates",
+    attendance_mode: "booking",
+  });
+  expect(toBody({ name: "   ", mode: "rsvp", colour: "orange" }, undefined)).toBeNull();
 });
 
 test("an edit sends only what changed, and nothing when nothing did", () => {
   const yoga = type();
 
   expect(toBody(typeForm(yoga), yoga)).toBeNull();
-  expect(toBody({ name: " Yoga ", mode: "rsvp" }, yoga)).toBeNull();
-  expect(toBody({ name: "Hot yoga", mode: "rsvp" }, yoga)).toEqual({ name: "Hot yoga" });
-  expect(toBody({ name: "Yoga", mode: "booking" }, yoga)).toEqual({ name: "Yoga", attendance_mode: "booking" });
+  expect(toBody({ name: " Yoga ", mode: "rsvp", colour: "orange" }, yoga)).toBeNull();
+  expect(toBody({ name: "Hot yoga", mode: "rsvp", colour: "orange" }, yoga)).toEqual({ name: "Hot yoga" });
+  expect(toBody({ name: "Yoga", mode: "booking", colour: "orange" }, yoga)).toEqual({
+    name: "Yoga",
+    attendance_mode: "booking",
+  });
+});
+
+test("the colour is sent when it differs: from the default on a new type, from the current one on an edit", () => {
+  expect(toBody({ name: "Pilates", mode: "rsvp", colour: "blue" }, undefined)).toEqual({
+    name: "Pilates",
+    colour: "blue",
+  });
+  const yoga = type({ colour: "green" });
+  expect(toBody(typeForm(yoga), yoga)).toBeNull();
+  expect(toBody({ ...typeForm(yoga), colour: "peach" }, yoga)).toEqual({ name: "Yoga", colour: "peach" });
+});
+
+test("a row carries its type's colour", () => {
+  expect(typeRows(t, [type({ colour: "purple" })], [])[0].colour).toBe("purple");
 });
 
 test("the API's refusals become outcomes with a message", () => {
@@ -52,13 +81,17 @@ test("the API's refusals become outcomes with a message", () => {
 });
 
 test("each row says how people join and how many weekly classes use the type", () => {
-  const types = [type({ id: "a", name: "Yoga" }), type({ id: "b", name: "Spin", attendance_mode: "booking" }), type({ id: "c", name: "Pilates" })];
+  const types = [
+    type({ id: "a", name: "Yoga" }),
+    type({ id: "b", name: "Spin", attendance_mode: "booking" }),
+    type({ id: "c", name: "Pilates" }),
+  ];
   const series = [{ class_type_id: "a" }, { class_type_id: "a" }, { class_type_id: "b" }];
 
   expect(typeRows(t, types, series)).toEqual([
-    { id: "a", name: "Yoga", note: "RSVP \u00b7 2 weekly classes" },
-    { id: "b", name: "Spin", note: "Booking \u00b7 1 weekly class" },
-    { id: "c", name: "Pilates", note: "RSVP" },
+    { id: "a", name: "Yoga", colour: "orange", note: "RSVP \u00b7 2 weekly classes" },
+    { id: "b", name: "Spin", colour: "orange", note: "Booking \u00b7 1 weekly class" },
+    { id: "c", name: "Pilates", colour: "orange", note: "RSVP" },
   ]);
   expect(typeRows(t, types, [])[0].note).toBe("RSVP"); // without the weekly list (it did not load)
 });

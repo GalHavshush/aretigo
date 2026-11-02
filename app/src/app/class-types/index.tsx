@@ -4,6 +4,7 @@ import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "reac
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
+import { ColourDot } from "@/components/colour-picker";
 import { ListGroup, ListRow } from "@/components/list-group";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
@@ -76,7 +77,7 @@ export default function ClassTypesScreen() {
           {rows.length > 0 && (
             <ListGroup>
               {rows.map((r) => (
-                <ListRow key={r.id} label={r.name} note={r.note} onPress={() => open(r.id)} />
+                <ListRow key={r.id} left={<ColourDot name={r.colour} />} label={r.name} note={r.note} onPress={() => open(r.id)} />
               ))}
             </ListGroup>
           )}

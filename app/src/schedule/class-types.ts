@@ -1,10 +1,12 @@
 // The rules of the "Class types" screens, kept apart from the screens so they can be tested.
 import type { components } from "@/api/schema";
 import type { Translator } from "@/i18n/translate";
+import type { ClassColour } from "@/theme/tokens";
 
 export type ClassType = components["schemas"]["ClassTypeOut"];
 export type Mode = "rsvp" | "booking";
-export type ClassTypeForm = { name: string; mode: Mode };
+export type ClassTypeForm = { name: string; mode: Mode; colour: ClassColour };
+export type ClassTypeBody = { name: string; attendance_mode?: Mode; colour?: ClassColour };
 
 /** The list is fetched with the archived ones; active first-class, archived kept apart (already sorted by name). */
 export const splitTypes = (types: ClassType[]) => ({
@@ -12,34 +14,37 @@ export const splitTypes = (types: ClassType[]) => ({
   archived: types.filter((c) => c.archived_at !== null),
 });
 
-export type TypeRow = { id: string; name: string; note: string };
+export type TypeRow = { id: string; name: string; note: string; colour: string };
 
 /** "RSVP · 3 weekly classes" for each class type on offer; the weekly part only when there is one. */
 export function typeRows(t: Translator, types: ClassType[], series: { class_type_id: string }[]): TypeRow[] {
   return types.map((c) => {
     const weekly = series.filter((s) => s.class_type_id === c.id).length;
     const mode = t(c.attendance_mode === "booking" ? "classTypes.booking" : "classTypes.rsvp");
-    return { id: c.id, name: c.name, note: weekly > 0 ? `${mode} \u00b7 ${t.count("classTypes.weekly", weekly)}` : mode };
+    return { id: c.id, name: c.name, colour: c.colour, note: weekly > 0 ? `${mode} \u00b7 ${t.count("classTypes.weekly", weekly)}` : mode };
   });
 }
 
 export const typeForm = (type: ClassType | undefined): ClassTypeForm => ({
   name: type?.name ?? "",
   mode: type?.attendance_mode === "booking" ? "booking" : "rsvp",
+  colour: (type?.colour ?? "orange") as ClassColour,
 });
 
 /** Booking is offered when the studio has the module, or when the type already is one (so it shows as chosen). */
 export const modeChoices = (modules: string[], current: Mode): Mode[] =>
   modules.includes("booking") || current === "booking" ? ["rsvp", "booking"] : ["rsvp"];
 
-/** The body of POST (type undefined) or PUT: the name, and the mode only when it is new or changed. Null = nothing to save. */
-export function toBody(form: ClassTypeForm, type: ClassType | undefined) {
+/** The body of POST (type undefined) or PUT: the name, and the mode and colour only when new (and not the default) or changed. Null = nothing to save. */
+export function toBody(form: ClassTypeForm, type: ClassType | undefined): ClassTypeBody | null {
   const name = form.name.trim();
   if (name === "") return null;
-  const mode = typeForm(type).mode;
-  if (!type) return form.mode === "rsvp" ? { name } : { name, attendance_mode: form.mode };
-  if (name === type.name && form.mode === mode) return null;
-  return form.mode === mode ? { name } : { name, attendance_mode: form.mode };
+  const was = typeForm(type);
+  if (type && name === type.name && form.mode === was.mode && form.colour === was.colour) return null;
+  const body: ClassTypeBody = { name };
+  if (form.mode !== was.mode) body.attendance_mode = form.mode;
+  if (form.colour !== was.colour) body.colour = form.colour;
+  return body;
 }
 
 export type TypeOutcome = "ok" | "nameTaken" | "noModule" | "gone" | "notOwner" | "unreachable" | "error";
