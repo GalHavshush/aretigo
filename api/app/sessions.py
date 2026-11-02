@@ -135,6 +135,7 @@ class SessionDetail(SessionOut):
     seats in a booking class with a seat limit, null when there are no seats to count."""
 
     class_type_name: str
+    class_type_description: str | None
     attendance_mode: str
     coach_name: str
     my_rsvp: str | None
@@ -302,7 +303,13 @@ async def get_session_by_id(
     """
     found = (
         await session.execute(
-            select(ClassSession, ClassType.name, ClassType.attendance_mode, User.name)
+            select(
+                ClassSession,
+                ClassType.name,
+                ClassType.description,
+                ClassType.attendance_mode,
+                User.name,
+            )
             .join(
                 ClassType,
                 (ClassType.id == ClassSession.class_type_id)
@@ -314,7 +321,7 @@ async def get_session_by_id(
     ).first()
     if found is None:
         raise HTTPException(status_code=404, detail="session_not_found")
-    row, class_type_name, attendance_mode, coach_name = found
+    row, class_type_name, class_type_description, attendance_mode, coach_name = found
 
     # The caller's own plan and attendance, through their own participant in this studio (never an
     # id from the client). No row at all means neither was ever recorded.
@@ -352,6 +359,7 @@ async def get_session_by_id(
     return SessionDetail(
         **SessionOut.model_validate(row).model_dump(),
         class_type_name=class_type_name,
+        class_type_description=class_type_description,
         attendance_mode=attendance_mode,
         coach_name=coach_name,
         my_rsvp=mine.status if mine else None,

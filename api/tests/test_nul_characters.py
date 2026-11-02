@@ -36,7 +36,16 @@ async def session_and_member(db_session, studio):
 
 @pytest.mark.parametrize(
     "field",
-    ["class_type_name", "preview", "summary", "went_well", "needs_work", "observations", "note"],
+    [
+        "class_type_name",
+        "class_type_description",
+        "preview",
+        "summary",
+        "went_well",
+        "needs_work",
+        "observations",
+        "note",
+    ],
 )
 async def test_a_nul_character_is_a_422_and_nothing_is_saved(
     client, two_tenants, db_session, field
@@ -46,6 +55,9 @@ async def test_a_nul_character_is_a_422_and_nothing_is_saved(
     owner = two_tenants.headers(a.users["owner"], a.id)
     requests = {
         "class_type_name": lambda: client.post("/class-types", json={"name": NUL}, headers=owner),
+        "class_type_description": lambda: client.post(
+            "/class-types", json={"name": "Described", "description": NUL}, headers=owner
+        ),
         "preview": lambda: client.patch(
             f"/sessions/{session_id}", json={"preview": NUL}, headers=owner
         ),

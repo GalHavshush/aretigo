@@ -95,6 +95,9 @@ class ClassType(Base):
     # One of a fixed palette (app/class_types.py `COLOURS`), stored as a name so the app can pick
     # the shade for light and dark mode. Existing and new types start as "orange".
     colour: Mapped[str] = mapped_column(server_default="orange")
+    # "What members see": free text shown on the page of every class of this type. NULL = none.
+    # Kept here only (never copied into sessions), so editing it changes past classes too.
+    description: Mapped[str | None]
     __table_args__ = (
         CheckConstraint(
             "attendance_mode IN ('rsvp', 'booking')", name="ck_class_types_attendance_mode"

@@ -19,6 +19,7 @@ router = APIRouter(prefix="/class-types", tags=["class types"])
 OwnerCtx = Annotated[TenantContext, Depends(require_role("owner"))]
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), NoNul]
+Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000), NoNul]
 
 
 Colour = Literal["orange", "peach", "blue", "green", "purple", "grey"]
@@ -30,6 +31,8 @@ class ClassTypeIn(BaseModel):
     attendance_mode: Literal["rsvp", "booking"] | None = None
     # Omitted: `orange` when creating, unchanged when updating.
     colour: Colour | None = None
+    # Omitted: none when creating, unchanged when updating; empty text clears it.
+    description: Description | None = None
 
 
 class ClassTypeOut(BaseModel):
@@ -39,6 +42,7 @@ class ClassTypeOut(BaseModel):
     name: str
     attendance_mode: str
     colour: str
+    description: str | None
     archived_at: datetime | None
 
 
@@ -112,7 +116,7 @@ async def create_class_type(
     """Create a class type in the studio named by `X-Tenant-Id`. Owner only.
 
     The studio comes from the verified header, never from the body. `attendance_mode` defaults to
-    `rsvp` and `colour` to `orange`; `booking` needs the studio's booking module (`403 module_disabled`). A name the studio
+    `rsvp` `colour` to `orange` and `description` to none; `booking` needs the studio's booking module (`403 module_disabled`). A name the studio
     already has, in any letter case and even on an archived type, is `409 class_type_name_taken`.
     """
     await _require_booking_module(session, ctx, body.attendance_mode, current_mode="rsvp")
@@ -122,6 +126,7 @@ async def create_class_type(
         name=body.name,
         attendance_mode=body.attendance_mode or "rsvp",
         colour=body.colour or "orange",
+        description=body.description or None,
     )
     session.add(row)
     await _flush_or_name_taken(session)  # also assigns the id
@@ -137,7 +142,7 @@ async def update_class_type(
     ctx: OwnerCtx,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> ClassTypeOut:
-    """Rename a class type of this studio, and optionally change its attendance mode or colour. Owner only.
+    """Rename a class type of this studio, and optionally change its attendance mode, colour or description. Owner only.
 
     An omitted `attendance_mode` leaves the mode as it is; switching to `booking` needs the booking
     module (`403 module_disabled`). A name another class type of the studio has is
@@ -158,6 +163,8 @@ async def update_class_type(
         row.attendance_mode = body.attendance_mode
     if body.colour is not None:
         row.colour = body.colour
+    if body.description is not None:
+        row.description = body.description or None
     await _flush_or_name_taken(session)
     renamed = ClassTypeOut.model_validate(row)
     await session.commit()

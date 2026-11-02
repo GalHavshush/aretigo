@@ -67,6 +67,22 @@ async def detail(client, two_tenants, studio, user, session_id):
     return response.json()
 
 
+# --- class_type_description: what the class type says, for every member ---
+
+
+async def test_a_member_sees_the_class_types_description(client, two_tenants, db_session):
+    a = two_tenants.a
+    sid = await a_session(db_session, a)
+    assert (await detail(client, two_tenants, a, "member", sid))["class_type_description"] is None
+
+    class_type_id = (await db_session.get(ClassSession, sid)).class_type_id
+    (await db_session.get(ClassType, class_type_id)).description = "Bring a mat."
+
+    seen = await detail(client, two_tenants, a, "member", sid)
+
+    assert seen["class_type_description"] == "Bring a mat."
+
+
 # --- my_rsvp: the caller's own plan ---
 
 
