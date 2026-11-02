@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { useT } from "@/i18n/use-language";
-import { COLOURS, classColours, radius, space, type ClassColour } from "@/theme/tokens";
+import { COLOURS, classColour, classColours, radius, space, type ClassColour } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 // Written out so the i18n usage test can see each key is used.
@@ -17,8 +17,7 @@ const LABEL = {
 // A class type's colour as a small round dot (list rows).
 export function ColourDot({ name }: { name: string }) {
   const { scheme } = useTheme();
-  const fill = classColours[scheme][name as ClassColour] ?? classColours[scheme].orange;
-  return <View style={[styles.dot, { backgroundColor: fill }]} />;
+  return <View style={[styles.dot, { backgroundColor: classColour(scheme, name) }]} />;
 }
 
 // The palette as a row of squares; the chosen one has a ring.

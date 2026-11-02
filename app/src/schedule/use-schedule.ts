@@ -14,6 +14,7 @@ type State = {
   status: "loading" | "ready" | "error";
   sessions: ScheduledSession[]; // earliest first
   classTypeNames: Record<string, string>;
+  classTypeColours: Record<string, string>;
   from: number; // the window loaded is [from, to), as instants: whole weeks, Monday to Monday
   to: number;
   shownFrom: number; // sessions before this instant are loaded but kept out of the list
@@ -27,6 +28,7 @@ function empty(timezone: string, firstDay: FirstDay): State {
     status: "loading",
     sessions: [],
     classTypeNames: {},
+    classTypeColours: {},
     from,
     to: addDays(from, WEEK_DAYS, timezone),
     shownFrom: startOfDay(Date.now(), timezone),
@@ -47,12 +49,17 @@ async function fetchSessions(from: number, to: number): Promise<ScheduledSession
 }
 
 // Archived class types too: an old session may belong to one that has since been archived.
-async function fetchClassTypeNames(): Promise<Record<string, string> | null> {
+async function fetchClassTypes(): Promise<{ names: Record<string, string>; colours: Record<string, string> } | null> {
   try {
     const { data } = await api.GET("/class-types", {
       params: { query: { include_archived: true } },
     });
-    return data ? Object.fromEntries(data.map((c) => [c.id, c.name])) : null;
+    return data
+      ? {
+          names: Object.fromEntries(data.map((c) => [c.id, c.name])),
+          colours: Object.fromEntries(data.map((c) => [c.id, c.colour])),
+        }
+      : null;
   } catch {
     return null;
   }
@@ -60,9 +67,7 @@ async function fetchClassTypeNames(): Promise<Record<string, string> | null> {
 
 function merge(a: ScheduledSession[], b: ScheduledSession[]): ScheduledSession[] {
   const byId = new Map([...a, ...b].map((s) => [s.id, s]));
-  return [...byId.values()].sort(
-    (x, y) => x.starts_at.localeCompare(y.starts_at) || x.id.localeCompare(y.id),
-  );
+  return [...byId.values()].sort((x, y) => x.starts_at.localeCompare(y.starts_at) || x.id.localeCompare(y.id));
 }
 
 /**
@@ -88,14 +93,21 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
     const from = startOfWeek(Date.now(), timezone, firstDay);
     const to = addDays(from, WEEK_DAYS, timezone);
     const shownFrom = startOfDay(Date.now(), timezone);
-    const [sessions, classTypeNames] = await Promise.all([
-      fetchSessions(from, to),
-      fetchClassTypeNames(),
-    ]);
+    const [sessions, types] = await Promise.all([fetchSessions(from, to), fetchClassTypes()]);
     busy.current = false;
     setState((s) =>
-      sessions && classTypeNames
-        ? { status: "ready", sessions, classTypeNames, from, to, shownFrom, busy: null, error: false }
+      sessions && types
+        ? {
+            status: "ready",
+            sessions,
+            classTypeNames: types.names,
+            classTypeColours: types.colours,
+            from,
+            to,
+            shownFrom,
+            busy: null,
+            error: false,
+          }
         : { ...s, status: s.status === "loading" ? "error" : s.status, busy: null, error: true },
     );
   }, [timezone, firstDay]);
@@ -112,9 +124,7 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
       busy.current = true;
       setState((s) => ({ ...s, busy: direction }));
       const [newFrom, newTo] =
-        direction === "earlier"
-          ? [addDays(from, -WEEK_DAYS, timezone), from]
-          : [to, addDays(to, WEEK_DAYS, timezone)];
+        direction === "earlier" ? [addDays(from, -WEEK_DAYS, timezone), from] : [to, addDays(to, WEEK_DAYS, timezone)];
       const more = await fetchSessions(newFrom, newTo);
       busy.current = false;
       setState((s) =>
@@ -143,8 +153,9 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
   const reload = useCallback(async () => {
     if (busy.current || latest.current.status !== "ready") return;
     const { from, to } = latest.current;
-    const [sessions, classTypeNames] = await Promise.all([fetchSessions(from, to), fetchClassTypeNames()]);
-    if (sessions && classTypeNames) setState((s) => ({ ...s, sessions, classTypeNames }));
+    const [sessions, types] = await Promise.all([fetchSessions(from, to), fetchClassTypes()]);
+    if (sessions && types)
+      setState((s) => ({ ...s, sessions, classTypeNames: types.names, classTypeColours: types.colours }));
   }, []);
   useFocusEffect(
     useCallback(() => {
