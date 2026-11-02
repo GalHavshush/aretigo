@@ -13,8 +13,10 @@ type Props = {
   selected?: boolean;
   busy?: boolean;
   disabled?: boolean;
-  // a link that does something that cannot be undone, in the danger colour
+  // something that cannot be undone, in the danger colour: a link's text, or the primary button's fill
   danger?: boolean;
+  // an outline button as wide as its column
+  wide?: boolean;
 };
 
 export function Button({
@@ -25,6 +27,7 @@ export function Button({
   busy = false,
   disabled = false,
   danger = false,
+  wide = false,
 }: Props) {
   const { colors } = useTheme();
   const off = disabled || busy;
@@ -35,14 +38,16 @@ export function Button({
     variant === "link"
       ? styles.link
       : variant === "outline"
-        ? [styles.outline, { backgroundColor: colors.secondary }]
+        ? [styles.outline, wide && styles.wide, { backgroundColor: colors.secondary }]
         : [
             styles.filled,
-            orange
-              ? { backgroundColor: colors.accent, borderColor: colors.accent }
-              : filled
-                ? { backgroundColor: colors.text, borderColor: colors.text }
-                : { backgroundColor: colors.surface, borderColor: colors.border },
+            orange && danger
+              ? { backgroundColor: colors.danger, borderColor: colors.danger }
+              : orange
+                ? { backgroundColor: colors.accent, borderColor: colors.accent }
+                : filled
+                  ? { backgroundColor: colors.text, borderColor: colors.text }
+                  : { backgroundColor: colors.surface, borderColor: colors.border },
           ];
 
   return (
@@ -54,11 +59,27 @@ export function Button({
       style={[styles.base, box, off && !busy && styles.disabled]}
     >
       {busy ? (
-        <ActivityIndicator color={orange ? colors.onAccent : filled ? colors.background : colors.textMuted} />
+        <ActivityIndicator
+          color={
+            orange ? (danger ? colors.background : colors.onAccent) : filled ? colors.background : colors.textMuted
+          }
+        />
       ) : (
         <Text
           variant="label"
-          color={orange ? "onAccent" : filled ? "background" : variant === "choice" || variant === "outline" ? "text" : danger ? "danger" : "textMuted"}
+          color={
+            orange
+              ? danger
+                ? "background"
+                : "onAccent"
+              : filled
+                ? "background"
+                : variant === "choice" || variant === "outline"
+                  ? "text"
+                  : danger
+                    ? "danger"
+                    : "textMuted"
+          }
           style={variant === "link" ? styles.linkText : variant === "outline" ? undefined : styles.large}
         >
           {title}
@@ -76,5 +97,6 @@ const styles = StyleSheet.create({
   link: { paddingHorizontal: space.lg },
   linkText: { fontSize: 15, textDecorationLine: "underline" },
   outline: { alignSelf: "center", paddingHorizontal: space.lg, borderRadius: radius.md },
+  wide: { alignSelf: "stretch", minHeight: 52 },
   disabled: { opacity: 0.4 },
 });
