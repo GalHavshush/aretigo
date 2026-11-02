@@ -1,104 +1,108 @@
+import { getLocales } from "expo-localization";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { roleLabel } from "@/auth/role";
 import { useSession } from "@/auth/session";
-import { Button } from "@/components/button";
+import { ChoiceSheet } from "@/components/choice-sheet";
 import { DeleteAccountSheet } from "@/components/delete-account-sheet";
+import { ListGroup, ListRow } from "@/components/list-group";
 import { Logo } from "@/components/logo";
 import { PageHeader } from "@/components/page-header";
-import { StudioBadge } from "@/components/studio-badge";
 import { Screen } from "@/components/screen";
+import { Segmented } from "@/components/segmented";
+import { StudioMark } from "@/components/studio-badge";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { Text } from "@/components/text";
 import { LANGUAGES } from "@/i18n/translate";
 import { useLanguage } from "@/i18n/use-language";
+import { useSeries } from "@/schedule/use-series";
 import { useWeekStart } from "@/schedule/use-week-start";
+import { languageValue, studioCounts } from "@/settings/rows";
 import { PREFERENCES } from "@/theme/preference";
-import { space } from "@/theme/tokens";
+import { radius, space } from "@/theme/tokens";
 import { usePreference } from "@/theme/use-preference";
 import { useTheme } from "@/theme/use-theme";
 
-// Everything about the account and the phone: which studio, how the app looks, the language, and
-// the way out. Replaces the sheet that used to open from the avatar on the schedule.
+// Everything about the account and the phone: who and where you are, the studio's lists for an
+// owner, how the app looks, the language, and the way out.
 export default function Settings() {
   const { user, studio, leaveStudio, signOut, deleteAccount } = useSession();
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { preference, setPreference } = usePreference();
   const { t, choice, setChoice } = useLanguage();
   const { colors } = useTheme();
   const { mondayStart, setMondayStart } = useWeekStart();
   const [deleting, setDeleting] = useState(false);
+  const [picking, setPicking] = useState(false);
   // only offered to people who belong to more than one studio
   const canSwitch = (user?.memberships.length ?? 0) > 1;
 
   return (
     <Screen>
-      <PageHeader title={t("settings.title")} tag={<StudioBadge />} />
+      <PageHeader title={t("settings.title")} />
 
       <ScrollView
         contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + space.xl + TAB_BAR_SPACE }]}
         showsVerticalScrollIndicator={false}
       >
-        {canSwitch && <Button variant="choice" title={t("account.switchStudio")} onPress={leaveStudio} />}
-        <View style={styles.group}>
-          <Text variant="eyebrow">{t("account.appearance")}</Text>
-          <View style={styles.options}>
-            {PREFERENCES.map((p) => (
-              <View key={p.value} style={styles.option}>
-                <Button
-                  variant="choice"
-                  title={t(p.label)}
-                  selected={p.value === preference}
-                  onPress={() => setPreference(p.value)}
-                />
-              </View>
-            ))}
-          </View>
-        </View>
-        <View style={styles.group}>
-          <Text variant="eyebrow">{t("account.language")}</Text>
-          <View style={styles.options}>
-            <View style={styles.option}>
-              <Button
-                variant="choice"
-                title={t("common.system")}
-                selected={choice === "system"}
-                onPress={() => setChoice("system")}
-              />
+        {studio && (
+          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <StudioMark name={studio.name} size={44} />
+            <View style={styles.who}>
+              <Text>{user?.name}</Text>
+              <Text variant="caption" color="textMuted">
+                {`${studio.name} · ${roleLabel(t, studio.role)}`}
+              </Text>
             </View>
-            {LANGUAGES.map((l) => (
-              <View key={l.value} style={styles.option}>
-                <Button variant="choice" title={l.name} selected={l.value === choice} onPress={() => setChoice(l.value)} />
-              </View>
-            ))}
-          </View>
-        </View>
-        <View style={styles.group}>
-          <Text variant="eyebrow">{t("settings.schedule")}</Text>
-          <View style={styles.switchRow}>
-            <Text style={styles.switchLabel}>{t("settings.mondayStart")}</Text>
-            <Switch
-              accessibilityLabel={t("settings.mondayStart")}
-              value={mondayStart}
-              onValueChange={setMondayStart}
-              trackColor={{ false: colors.border, true: colors.primary }}
-            />
-          </View>
-        </View>
-        {studio?.role === "owner" && (
-          <View style={styles.group}>
-            <Text variant="eyebrow">{t("settings.studio")}</Text>
-            <Button variant="choice" title={t("settings.classTypes")} onPress={() => router.push("/class-types")} />
-            <Button variant="choice" title={t("settings.weeklyClasses")} onPress={() => router.push("/series")} />
+            {canSwitch && (
+              <Text accessibilityRole="button" variant="label" color="primary" onPress={leaveStudio}>
+                {t("settings.switch")}
+              </Text>
+            )}
           </View>
         )}
-        <View>
-          <Button variant="link" title={t("account.signOut")} onPress={signOut} />
-          <Button variant="link" danger title={t("delete.link")} onPress={() => setDeleting(true)} />
-        </View>
+
+        {studio?.role === "owner" && <StudioRows />}
+
+        <ListGroup title={t("settings.preferences")}>
+          <ListRow
+            label={t("account.appearance")}
+            right={
+              <View style={styles.segmented}>
+                <Segmented
+                  options={PREFERENCES.map((p) => ({ value: p.value, label: t(p.label) }))}
+                  value={preference}
+                  onChange={setPreference}
+                />
+              </View>
+            }
+          />
+          <ListRow
+            label={t("account.language")}
+            value={languageValue(t, choice, getLocales().map((l) => l.languageCode))}
+            onPress={() => setPicking(true)}
+          />
+          <ListRow
+            label={t("settings.mondayStart")}
+            right={
+              <Switch
+                accessibilityLabel={t("settings.mondayStart")}
+                value={mondayStart}
+                onValueChange={setMondayStart}
+                trackColor={{ false: colors.border, true: colors.primary }}
+              />
+            }
+          />
+        </ListGroup>
+
+        <ListGroup title={t("settings.account")}>
+          <ListRow label={t("account.signOut")} plain onPress={signOut} />
+          <ListRow label={t("delete.link")} danger plain onPress={() => setDeleting(true)} />
+        </ListGroup>
+
         <View style={styles.powered}>
           <Logo size={24} />
           <Text variant="caption" color="textMuted">
@@ -107,17 +111,56 @@ export default function Settings() {
         </View>
       </ScrollView>
 
+      {picking && (
+        <ChoiceSheet
+          title={t("account.language")}
+          options={[
+            { value: "system", label: t("common.system") },
+            ...LANGUAGES.map((l) => ({ value: l.value as string, label: l.name })),
+          ]}
+          selected={choice}
+          onPick={(value) => setChoice(value as typeof choice)}
+          onClose={() => setPicking(false)}
+        />
+      )}
       {deleting && <DeleteAccountSheet onDelete={deleteAccount} onClose={() => setDeleting(false)} />}
     </Screen>
   );
 }
 
+// The owner's two lists, with how many each holds. Its own component, so the lists load only for owners.
+function StudioRows() {
+  const router = useRouter();
+  const { t } = useLanguage();
+  const list = useSeries();
+  const counts = list.status === "ready" ? studioCounts(list.types, list.series) : null;
+  return (
+    <ListGroup title={t("settings.studio")}>
+      <ListRow
+        label={t("settings.classTypes")}
+        value={counts ? String(counts.types) : ""}
+        onPress={() => router.push("/class-types")}
+      />
+      <ListRow
+        label={t("settings.weeklyClasses")}
+        value={counts ? String(counts.weekly) : ""}
+        onPress={() => router.push("/series")}
+      />
+    </ListGroup>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: { padding: space.xl, gap: space.xl },
-  group: { gap: space.md },
-  options: { flexDirection: "row", gap: space.sm },
-  option: { flex: 1 },
-  switchRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.md },
-  switchLabel: { flex: 1 },
-  powered: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm },
+  content: { padding: space.xl, gap: space.lg },
+  card: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: space.md,
+    padding: space.lg,
+    borderRadius: radius.lg - 4,
+    borderWidth: 1,
+  },
+  who: { flex: 1 },
+  segmented: { width: 190 },
+  powered: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, marginTop: space.lg },
 });
