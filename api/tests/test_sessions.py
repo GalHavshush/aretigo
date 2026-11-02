@@ -403,6 +403,7 @@ async def test_every_member_gets_one_session_by_id(client, two_tenants, db_sessi
         "capacity": None,
         "series_id": None,
         "class_type_name": "Open mat",
+        "class_type_description": None,
         "attendance_mode": "rsvp",
         "coach_name": "coach of studio-a",
         "my_rsvp": None,

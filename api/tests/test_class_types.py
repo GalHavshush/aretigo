@@ -97,6 +97,7 @@ async def test_owner_renames_a_class_type(client, two_tenants, db_session):
         "name": "Brazilian Jiu-Jitsu",
         "attendance_mode": "rsvp",
         "colour": "orange",
+        "description": None,
         "archived_at": None,
     }
 
@@ -392,6 +393,38 @@ async def test_a_colour_outside_the_palette_is_rejected(client, two_tenants, db_
     edited = await update(client, two_tenants, a, existing, colour="#ff0000")
 
     assert (created.status_code, edited.status_code) == (422, 422)
+
+
+async def test_the_description_is_set_on_create_changed_kept_and_cleared(
+    client, two_tenants, db_session
+):
+    a = two_tenants.a
+
+    plain = await create(client, two_tenants, a, name="Plain")
+    described = await create(
+        client, two_tenants, a, name="Described", description="  Bring a mat.  "
+    )
+    class_type_id = described.json()["id"]
+    renamed = await update(client, two_tenants, a, class_type_id, name="Described 2")
+    changed = await update(client, two_tenants, a, class_type_id, description="Shoes provided.")
+    cleared = await update(client, two_tenants, a, class_type_id, description="   ")
+
+    assert plain.json()["description"] is None
+    assert described.json()["description"] == "Bring a mat."  # trimmed
+    assert renamed.json()["description"] == "Bring a mat."  # omitted stays
+    assert changed.json()["description"] == "Shoes provided."
+    assert cleared.json()["description"] is None  # empty text clears it
+
+
+async def test_a_description_over_2000_characters_is_rejected(client, two_tenants, db_session):
+    a = two_tenants.a
+    existing = (await add_class_type(db_session, a, "Pilates")).id
+
+    created = await create(client, two_tenants, a, description="x" * 2001)
+    edited = await update(client, two_tenants, a, existing, description="x" * 2001)
+    fits = await create(client, two_tenants, a, name="Fits", description="x" * 2000)
+
+    assert (created.status_code, edited.status_code, fits.status_code) == (422, 422, 201)
 
 
 async def test_booking_can_be_set_when_the_studio_has_the_module(client, two_tenants, db_session):

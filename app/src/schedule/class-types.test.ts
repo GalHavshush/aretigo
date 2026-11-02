@@ -17,6 +17,7 @@ const type = (over: Partial<ClassType> = {}): ClassType => ({
   name: "Yoga",
   attendance_mode: "rsvp",
   colour: "orange",
+  description: null,
   archived_at: null,
   ...over,
 });

@@ -112,6 +112,18 @@
             ],
             "title": "Colour"
           },
+          "description": {
+            "anyOf": [
+              {
+                "maxLength": 2000,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "name": {
             "maxLength": 100,
             "minLength": 1,
@@ -147,6 +159,17 @@
             "title": "Colour",
             "type": "string"
           },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -162,6 +185,7 @@
           "name",
           "attendance_mode",
           "colour",
+          "description",
           "archived_at"
         ],
         "title": "ClassTypeOut",
@@ -1298,6 +1322,17 @@
             ],
             "title": "Capacity"
           },
+          "class_type_description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Class Type Description"
+          },
           "class_type_id": {
             "format": "uuid",
             "title": "Class Type Id",
@@ -1413,6 +1448,7 @@
           "capacity",
           "series_id",
           "class_type_name",
+          "class_type_description",
           "attendance_mode",
           "coach_name",
           "my_rsvp",
@@ -2281,7 +2317,7 @@
         ]
       },
       "post": {
-        "description": "Create a class type in the studio named by `X-Tenant-Id`. Owner only.\n\nThe studio comes from the verified header, never from the body. `attendance_mode` defaults to\n`rsvp` and `colour` to `orange`; `booking` needs the studio's booking module (`403 module_disabled`). A name the studio\nalready has, in any letter case and even on an archived type, is `409 class_type_name_taken`.",
+        "description": "Create a class type in the studio named by `X-Tenant-Id`. Owner only.\n\nThe studio comes from the verified header, never from the body. `attendance_mode` defaults to\n`rsvp` `colour` to `orange` and `description` to none; `booking` needs the studio's booking module (`403 module_disabled`). A name the studio\nalready has, in any letter case and even on an archived type, is `409 class_type_name_taken`.",
         "operationId": "create_class_type_class_types_post",
         "parameters": [
           {
@@ -2346,7 +2382,7 @@
     },
     "/class-types/{class_type_id}": {
       "put": {
-        "description": "Rename a class type of this studio, and optionally change its attendance mode or colour. Owner only.\n\nAn omitted `attendance_mode` leaves the mode as it is; switching to `booking` needs the booking\nmodule (`403 module_disabled`). A name another class type of the studio has is\n`409 class_type_name_taken` (renaming to its own name, or only changing its case, is fine).\n\nA class type of another studio gets the same `404 class_type_not_found` as one that does not\nexist, so ids cannot be probed.",
+        "description": "Rename a class type of this studio, and optionally change its attendance mode, colour or description. Owner only.\n\nAn omitted `attendance_mode` leaves the mode as it is; switching to `booking` needs the booking\nmodule (`403 module_disabled`). A name another class type of the studio has is\n`409 class_type_name_taken` (renaming to its own name, or only changing its case, is fine).\n\nA class type of another studio gets the same `404 class_type_not_found` as one that does not\nexist, so ids cannot be probed.",
         "operationId": "update_class_type_class_types__class_type_id__put",
         "parameters": [
           {
