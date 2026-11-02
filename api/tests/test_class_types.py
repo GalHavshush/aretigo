@@ -96,6 +96,7 @@ async def test_owner_renames_a_class_type(client, two_tenants, db_session):
         "id": str(row_id),
         "name": "Brazilian Jiu-Jitsu",
         "attendance_mode": "rsvp",
+        "colour": "orange",
         "archived_at": None,
     }
 
@@ -362,6 +363,35 @@ async def test_a_new_class_type_defaults_to_rsvp(client, two_tenants):
 
     assert response.status_code == 201
     assert response.json()["attendance_mode"] == "rsvp"
+
+
+async def test_a_new_class_type_is_orange_unless_a_colour_is_given(client, two_tenants):
+    plain = await create(client, two_tenants, two_tenants.a, name="Plain")
+    blue = await create(client, two_tenants, two_tenants.a, name="Blue", colour="blue")
+
+    assert plain.json()["colour"] == "orange"
+    assert blue.json()["colour"] == "blue"
+
+
+async def test_the_colour_changes_on_edit_and_an_omitted_one_stays(client, two_tenants, db_session):
+    a = two_tenants.a
+    existing = (await add_class_type(db_session, a, "Pilates")).id
+
+    changed = await update(client, two_tenants, a, existing, colour="green")
+    kept = await update(client, two_tenants, a, existing)
+
+    assert changed.json()["colour"] == "green"
+    assert kept.json()["colour"] == "green"
+
+
+async def test_a_colour_outside_the_palette_is_rejected(client, two_tenants, db_session):
+    a = two_tenants.a
+    existing = (await add_class_type(db_session, a, "Pilates")).id
+
+    created = await create(client, two_tenants, a, colour="hotpink")
+    edited = await update(client, two_tenants, a, existing, colour="#ff0000")
+
+    assert (created.status_code, edited.status_code) == (422, 422)
 
 
 async def test_booking_can_be_set_when_the_studio_has_the_module(client, two_tenants, db_session):

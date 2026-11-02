@@ -105,7 +105,7 @@ export interface paths {
          * @description Create a class type in the studio named by `X-Tenant-Id`. Owner only.
          *
          *     The studio comes from the verified header, never from the body. `attendance_mode` defaults to
-         *     `rsvp`; `booking` needs the studio's booking module (`403 module_disabled`). A name the studio
+         *     `rsvp` and `colour` to `orange`; `booking` needs the studio's booking module (`403 module_disabled`). A name the studio
          *     already has, in any letter case and even on an archived type, is `409 class_type_name_taken`.
          */
         post: operations["create_class_type_class_types_post"];
@@ -125,7 +125,7 @@ export interface paths {
         get?: never;
         /**
          * Update Class Type
-         * @description Rename a class type of this studio, and optionally change its attendance mode. Owner only.
+         * @description Rename a class type of this studio, and optionally change its attendance mode or colour. Owner only.
          *
          *     An omitted `attendance_mode` leaves the mode as it is; switching to `booking` needs the booking
          *     module (`403 module_disabled`). A name another class type of the studio has is
@@ -843,6 +843,8 @@ export interface components {
         ClassTypeIn: {
             /** Attendance Mode */
             attendance_mode?: ("rsvp" | "booking") | null;
+            /** Colour */
+            colour?: ("orange" | "peach" | "blue" | "green" | "purple" | "grey") | null;
             /** Name */
             name: string;
         };
@@ -852,6 +854,8 @@ export interface components {
             archived_at: string | null;
             /** Attendance Mode */
             attendance_mode: string;
+            /** Colour */
+            colour: string;
             /**
              * Id
              * Format: uuid
