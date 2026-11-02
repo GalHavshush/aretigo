@@ -3,16 +3,13 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Pill } from "@/components/pill";
 import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
-import type { ChipTone } from "@/schedule/chip";
-import { radius, space, type ColorName } from "@/theme/tokens";
+import { classColour, radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
-
-const CHIP: Record<ChipTone, ColorName> = { accent: "accent", soft: "soft", primary: "primary" };
 
 type Props = {
   time: string;
   title: string;
-  tone: ChipTone;
+  colour: string; // the class type's colour name
   cancelled?: boolean;
   onPress: () => void;
 };
@@ -20,10 +17,10 @@ type Props = {
 // One line of the schedule: a white card with the time, the class name, a coloured edge for its
 // type and a chevron to open it. A cancelled class stays in the list, struck through and dashed,
 // so nobody thinks it vanished.
-export function Row({ time, title, tone, cancelled = false, onPress }: Props) {
-  const { colors } = useTheme();
+export function Row({ time, title, colour, cancelled = false, onPress }: Props) {
+  const { colors, scheme } = useTheme();
   const t = useT();
-  const edge = colors[CHIP[tone]];
+  const edge = classColour(scheme, colour);
   return (
     <Pressable
       accessibilityRole="button"

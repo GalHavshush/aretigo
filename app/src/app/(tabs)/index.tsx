@@ -16,7 +16,6 @@ import { isStaff } from "@/auth/role";
 import { useSession, type Studio } from "@/auth/session";
 import { useT } from "@/i18n/use-language";
 import type { Translator } from "@/i18n/translate";
-import { chipTone } from "@/schedule/chip";
 import { useSchedule, type ScheduledSession } from "@/schedule/use-schedule";
 import { dayKey, formatDay, formatTime, startOfDay } from "@/schedule/time";
 import { useNow } from "@/schedule/use-now";
@@ -81,6 +80,7 @@ export default function Schedule() {
 
   const open = (id: string) => router.push({ pathname: "/session/[id]", params: { id } });
   const nameOf = (s: ScheduledSession) => schedule.classTypeNames[s.class_type_id] ?? t("schedule.classFallback");
+  const colourOf = (s: ScheduledSession) => schedule.classTypeColours[s.class_type_id] ?? "orange";
   const timeOf = (s: ScheduledSession) => formatTime(Date.parse(s.starts_at), zone, t.locale);
 
   function renderDay(day: Day) {
@@ -98,6 +98,7 @@ export default function Schedule() {
               key={s.id}
               time={timeOf(s)}
               title={nameOf(s)}
+              colour={colourOf(s)}
               state={states.get(s.id)}
               cancelled={s.status === "cancelled"}
               onPress={() => open(s.id)}
@@ -117,7 +118,7 @@ export default function Schedule() {
               key={s.id}
               time={timeOf(s)}
               title={nameOf(s)}
-              tone={chipTone(s.class_type_id)}
+              colour={colourOf(s)}
               cancelled={s.status === "cancelled"}
               onPress={() => open(s.id)}
             />

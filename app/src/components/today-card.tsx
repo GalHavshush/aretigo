@@ -5,7 +5,7 @@ import { Pill } from "@/components/pill";
 import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
 import type { TodayState } from "@/schedule/week";
-import { radius, space } from "@/theme/tokens";
+import { classColour, radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 // The block the schedule is about: a white card holding today's classes under a big "Today".
@@ -29,7 +29,8 @@ export function TodayCard({ title, date, children }: { title: string; date: stri
 type RowProps = {
   time: string;
   title: string;
-  // "done" classes are faded, the "next" one gets the orange edge and a tag; undefined for a
+  colour: string; // the class type's colour name, for the edge
+  // "done" classes are faded, the "next" one gets a tag; undefined for a
   // cancelled class
   state?: TodayState;
   cancelled?: boolean;
@@ -37,8 +38,8 @@ type RowProps = {
 };
 
 // One of today's classes: a bigger row than another day's, so the day reads as the main thing.
-export function TodayRow({ time, title, state, cancelled = false, onPress }: RowProps) {
-  const { colors } = useTheme();
+export function TodayRow({ time, title, colour, state, cancelled = false, onPress }: RowProps) {
+  const { colors, scheme } = useTheme();
   const t = useT();
   const next = state === "next";
   return (
@@ -48,7 +49,7 @@ export function TodayRow({ time, title, state, cancelled = false, onPress }: Row
       onPress={onPress}
       style={[styles.row, { borderTopColor: colors.border }, state === "done" && styles.done]}
     >
-      <View style={[styles.bar, { backgroundColor: next ? colors.accent : colors.border }]} />
+      <View style={[styles.bar, { backgroundColor: cancelled ? colors.border : classColour(scheme, colour) }]} />
       <Text variant="time" color={cancelled ? "textMuted" : "text"} style={[styles.time, cancelled && styles.struck]}>
         {time}
       </Text>

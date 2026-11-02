@@ -44,6 +44,9 @@ export const classColours = {
   dark: { orange: "#FF6B35", peach: "#F8C3A0", blue: "#4F8FCB", green: "#4FB08A", purple: "#A58BDB", grey: "#8793A0" },
 } as const;
 export type ClassColour = keyof (typeof classColours)["light"];
+/** The shade of a class type's colour name in this scheme; orange when the name is unknown or not loaded yet. */
+export const classColour = (scheme: Scheme, name: string | undefined): string =>
+  classColours[scheme][name as ClassColour] ?? classColours[scheme].orange;
 export const COLOURS = Object.keys(classColours.light) as ClassColour[];
 
 export type Scheme = keyof typeof colors;
