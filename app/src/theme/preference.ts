@@ -6,7 +6,7 @@ import type { Key } from "@/i18n/en";
 export type Preference = "system" | "light" | "dark";
 
 export const PREFERENCES: { value: Preference; label: Key }[] = [
-  { value: "system", label: "common.system" },
+  { value: "system", label: "appearance.auto" },
   { value: "light", label: "appearance.light" },
   { value: "dark", label: "appearance.dark" },
 ];

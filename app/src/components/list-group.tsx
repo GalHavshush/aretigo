@@ -1,0 +1,74 @@
+import { Children, type ReactNode } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
+
+import { Text } from "@/components/text";
+import { radius, space } from "@/theme/tokens";
+import { useTheme } from "@/theme/use-theme";
+
+// A small heading and a white card of rows with hairlines between them: the Settings look.
+export function ListGroup({ title, children }: { title?: string; children: ReactNode }) {
+  const { colors } = useTheme();
+  const rows = Children.toArray(children);
+  return (
+    <View style={styles.group}>
+      {title && (
+        <Text variant="eyebrow" color="textMuted" style={styles.title}>
+          {title}
+        </Text>
+      )}
+      <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+        {rows.map((row, i) => (
+          <View key={i}>
+            {i > 0 && <View style={[styles.line, { backgroundColor: colors.border }]} />}
+            {row}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+type RowProps = {
+  label: string;
+  value?: string; // the muted text before the chevron
+  onPress?: () => void; // with it the row is a button with a chevron
+  right?: ReactNode; // a control instead of a value: a switch, a segmented choice
+  danger?: boolean;
+  plain?: boolean; // a button without a chevron: Sign out
+};
+
+export function ListRow({ label, value, onPress, right, danger, plain }: RowProps) {
+  const body = (
+    <>
+      <Text color={danger ? "danger" : "text"} style={styles.label}>
+        {label}
+      </Text>
+      {value !== undefined && <Text color="textMuted">{value}</Text>}
+      {right && <View style={styles.right}>{right}</View>}
+      {onPress && !plain && right === undefined && (
+        <Text variant="title" color="textMuted">
+          ›
+        </Text>
+      )}
+    </>
+  );
+  return onPress ? (
+    <Pressable accessibilityRole="button" accessibilityLabel={label} onPress={onPress} style={styles.row}>
+      {body}
+    </Pressable>
+  ) : (
+    <View style={styles.row} accessibilityLabel={label}>
+      {body}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  group: { gap: space.sm },
+  title: { paddingHorizontal: space.xs },
+  card: { borderRadius: radius.lg - 4, borderWidth: 1, overflow: "hidden" },
+  line: { height: 1, marginStart: space.lg },
+  row: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg },
+  label: { flex: 1 },
+  right: { justifyContent: "center" },
+});

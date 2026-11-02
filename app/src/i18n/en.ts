@@ -38,17 +38,20 @@ export const en = {
   "tabs.settings": "Settings",
 
   "settings.title": "Settings",
-  "settings.schedule": "Schedule",
   "settings.studio": "Studio",
   "settings.classTypes": "Class types",
   "settings.weeklyClasses": "Weekly classes",
+  "settings.preferences": "Preferences",
+  "settings.account": "Account",
+  "settings.switch": "Switch",
+  "settings.languageSystem": "System ({name})",
   "settings.poweredBy": "Powered by Studio Platform",
   "settings.mondayStart": "Week starts on Monday",
 
-  "account.switchStudio": "Switch studio",
   "account.appearance": "Appearance",
   "account.language": "Language",
   "account.signOut": "Sign out",
+  "appearance.auto": "Auto",
   "appearance.light": "Light",
   "appearance.dark": "Dark",
 
