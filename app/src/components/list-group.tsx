@@ -34,15 +34,22 @@ type RowProps = {
   onPress?: () => void; // with it the row is a button with a chevron
   right?: ReactNode; // a control instead of a value: a switch, a segmented choice
   danger?: boolean;
+  note?: string; // a second, smaller line under the label
+  muted?: boolean; // a row that is set aside (archived)
   plain?: boolean; // a button without a chevron: Sign out
 };
 
-export function ListRow({ label, value, onPress, right, danger, plain }: RowProps) {
+export function ListRow({ label, value, note, muted, onPress, right, danger, plain }: RowProps) {
   const body = (
     <>
-      <Text color={danger ? "danger" : "text"} style={styles.label}>
-        {label}
-      </Text>
+      <View style={styles.label}>
+        <Text color={danger ? "danger" : muted ? "textMuted" : "text"}>{label}</Text>
+        {note && (
+          <Text variant="caption" color="textMuted">
+            {note}
+          </Text>
+        )}
+      </View>
       {value !== undefined && <Text color="textMuted">{value}</Text>}
       {right && <View style={styles.right}>{right}</View>}
       {onPress && !plain && right === undefined && (
@@ -69,6 +76,6 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.lg - 4, borderWidth: 1, overflow: "hidden" },
   line: { height: 1, marginStart: space.lg },
   row: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg },
-  label: { flex: 1 },
+  label: { flex: 1, paddingVertical: space.sm },
   right: { justifyContent: "center" },
 });

@@ -1,6 +1,6 @@
 import { makeTranslator } from "@/i18n/translate";
 
-import { modeChoices, splitTypes, toBody, typeForm, typeMessage, typeOutcome, type ClassType } from "./class-types";
+import { modeChoices, splitTypes, toBody, typeRows, typeForm, typeMessage, typeOutcome, type ClassType } from "./class-types";
 
 const t = makeTranslator("en");
 const type = (over: Partial<ClassType> = {}): ClassType => ({
@@ -48,4 +48,16 @@ test("the API's refusals become outcomes with a message", () => {
   expect(typeOutcome(500, undefined)).toBe("error");
   expect(typeMessage(t, "ok")).toBeNull();
   expect(typeMessage(t, "nameTaken")).toMatch(/already/);
+});
+
+test("each row says how people join and how many weekly classes use the type", () => {
+  const types = [type({ id: "a", name: "Yoga" }), type({ id: "b", name: "Spin", attendance_mode: "booking" }), type({ id: "c", name: "Pilates" })];
+  const series = [{ class_type_id: "a" }, { class_type_id: "a" }, { class_type_id: "b" }];
+
+  expect(typeRows(t, types, series)).toEqual([
+    { id: "a", name: "Yoga", note: "RSVP \u00b7 2 weekly classes" },
+    { id: "b", name: "Spin", note: "Booking \u00b7 1 weekly class" },
+    { id: "c", name: "Pilates", note: "RSVP" },
+  ]);
+  expect(typeRows(t, types, [])[0].note).toBe("RSVP"); // without the weekly list (it did not load)
 });

@@ -12,6 +12,17 @@ export const splitTypes = (types: ClassType[]) => ({
   archived: types.filter((c) => c.archived_at !== null),
 });
 
+export type TypeRow = { id: string; name: string; note: string };
+
+/** "RSVP · 3 weekly classes" for each class type on offer; the weekly part only when there is one. */
+export function typeRows(t: Translator, types: ClassType[], series: { class_type_id: string }[]): TypeRow[] {
+  return types.map((c) => {
+    const weekly = series.filter((s) => s.class_type_id === c.id).length;
+    const mode = t(c.attendance_mode === "booking" ? "classTypes.booking" : "classTypes.rsvp");
+    return { id: c.id, name: c.name, note: weekly > 0 ? `${mode} \u00b7 ${t.count("classTypes.weekly", weekly)}` : mode };
+  });
+}
+
 export const typeForm = (type: ClassType | undefined): ClassTypeForm => ({
   name: type?.name ?? "",
   mode: type?.attendance_mode === "booking" ? "booking" : "rsvp",

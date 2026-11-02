@@ -1,17 +1,18 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
+import { ListGroup, ListRow } from "@/components/list-group";
 import { PageHeader } from "@/components/page-header";
-import { Pill } from "@/components/pill";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
-import { splitTypes, typeMessage, type ClassType } from "@/schedule/class-types";
+import { splitTypes, typeMessage, typeRows, type ClassType } from "@/schedule/class-types";
 import { useClassTypes } from "@/schedule/use-class-types";
-import { radius, space } from "@/theme/tokens";
+import { useSeries } from "@/schedule/use-series";
+import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 export default function ClassTypesScreen() {
@@ -20,60 +21,40 @@ export default function ClassTypesScreen() {
   const insets = useSafeAreaInsets();
   const t = useT();
   const types = useClassTypes();
-  const [showArchived, setShowArchived] = useState(false);
+  const weekly = useSeries();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
-  async function run(type: ClassType, call: () => ReturnType<typeof types.archive>) {
+  async function restore(type: ClassType) {
     setBusyId(type.id);
     setMessage(null);
-    setMessage(typeMessage(t, await call()));
+    setMessage(typeMessage(t, await types.unarchive(type.id)));
     setBusyId(null);
   }
 
-  function askArchive(type: ClassType) {
-    Alert.alert(t("classTypes.archiveAsk", { name: type.name }), t("classTypes.archiveAskBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      { text: t("classTypes.archive"), style: "destructive", onPress: () => void run(type, () => types.archive(type.id)) },
-    ]);
-  }
-
-  function card(type: ClassType) {
-    const archived = type.archived_at !== null;
-    return (
-      <View key={type.id} style={[styles.card, { backgroundColor: colors.surface }]}>
-        <View style={styles.name}>
-          <Text variant="title" color={archived ? "textMuted" : "text"} style={styles.title}>
-            {type.name}
-          </Text>
-          {type.attendance_mode === "booking" && <Pill label={t("classTypes.booking")} />}
-        </View>
-        <View style={styles.actions}>
-          <View style={styles.action}>
-            <Button
-              variant="choice"
-              title={t("classTypes.edit")}
-              onPress={() => router.push({ pathname: "/class-types/[id]", params: { id: type.id } })}
-            />
-          </View>
-          <View style={styles.action}>
-            <Button
-              variant="choice"
-              title={t(archived ? "classTypes.unarchive" : "classTypes.archive")}
-              busy={busyId === type.id}
-              onPress={() => (archived ? void run(type, () => types.unarchive(type.id)) : askArchive(type))}
-            />
-          </View>
-        </View>
-      </View>
-    );
-  }
-
   const { active, archived } = types.status === "ready" ? splitTypes(types.types) : { active: [], archived: [] };
+  // the weekly count is a nicety: without the list the rows just say how people join
+  const rows = typeRows(t, active, weekly.status === "ready" ? weekly.series : []);
+  const open = (id: string) => router.push({ pathname: "/class-types/[id]", params: { id } });
 
   return (
     <Screen>
-      <PageHeader title={t("classTypes.title")} backLabel={t("classTypes.back")} />
+      <PageHeader
+        title={t("classTypes.title")}
+        backLabel={t("classTypes.back")}
+        action={
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t("classTypes.new")}
+            onPress={() => open("new")}
+            style={[styles.plus, { backgroundColor: colors.accent }]}
+          >
+            <Text variant="title" color="onAccent">
+              +
+            </Text>
+          </Pressable>
+        }
+      />
       {types.status === "loading" && <ActivityIndicator style={styles.center} color={colors.textMuted} />}
       {types.status === "error" && (
         <View style={styles.center}>
@@ -85,22 +66,42 @@ export default function ClassTypesScreen() {
       )}
       {types.status === "ready" && (
         <ScrollView contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + space.xl }]}>
-          <Button title={t("classTypes.new")} onPress={() => router.push({ pathname: "/class-types/[id]", params: { id: "new" } })} />
+          <Text color="textMuted">{t("classTypes.intro")}</Text>
           {message && (
             <Text color="danger" accessibilityRole="alert">
               {message}
             </Text>
           )}
           {active.length === 0 && archived.length === 0 && <Text color="textMuted">{t("classTypes.empty")}</Text>}
-          {active.map(card)}
-          {archived.length > 0 && (
-            <Button
-              variant="link"
-              title={showArchived ? t("classTypes.hideArchived") : t("classTypes.showArchived", { count: archived.length })}
-              onPress={() => setShowArchived(!showArchived)}
-            />
+          {rows.length > 0 && (
+            <ListGroup>
+              {rows.map((r) => (
+                <ListRow key={r.id} label={r.name} note={r.note} onPress={() => open(r.id)} />
+              ))}
+            </ListGroup>
           )}
-          {showArchived && archived.map(card)}
+          {archived.length > 0 && (
+            <ListGroup title={t("classTypes.archived")}>
+              {archived.map((c) => (
+                <ListRow
+                  key={c.id}
+                  label={c.name}
+                  note={t("classTypes.hidden")}
+                  muted
+                  right={
+                    <View style={styles.restore}>
+                      <Button
+                        variant="choice"
+                        title={t("classTypes.unarchive")}
+                        busy={busyId === c.id}
+                        onPress={() => void restore(c)}
+                      />
+                    </View>
+                  }
+                />
+              ))}
+            </ListGroup>
+          )}
         </ScrollView>
       )}
     </Screen>
@@ -109,10 +110,7 @@ export default function ClassTypesScreen() {
 
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.sm },
-  list: { padding: space.xl, gap: space.md },
-  card: { padding: space.lg, gap: space.md, borderRadius: radius.lg - 4 },
-  name: { flexDirection: "row", alignItems: "center", gap: space.md },
-  title: { flexShrink: 1 },
-  actions: { flexDirection: "row", gap: space.sm },
-  action: { flex: 1 },
+  list: { padding: space.xl, gap: space.lg },
+  restore: { width: 112 },
+  plus: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
 });

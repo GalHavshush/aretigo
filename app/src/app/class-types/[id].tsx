@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession } from "@/auth/session";
@@ -68,6 +68,26 @@ function Form({ type, types }: { type: ClassType | undefined; types: ReturnType<
     else setMessage(typeMessage(t, outcome));
   }
 
+  // Archiving hides the type from New class; classes and reports that use it stay.
+  function askArchive() {
+    if (!type) return;
+    Alert.alert(t("classTypes.archiveAsk", { name: type.name }), t("classTypes.archiveAskBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("classTypes.archive"),
+        style: "destructive",
+        onPress: async () => {
+          setBusy(true);
+          setMessage(null);
+          const outcome = await types.archive(type.id);
+          setBusy(false);
+          if (outcome === "ok") router.back();
+          else setMessage(typeMessage(t, outcome));
+        },
+      },
+    ]);
+  }
+
   return (
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView
@@ -100,6 +120,9 @@ function Form({ type, types }: { type: ClassType | undefined; types: ReturnType<
           </Text>
         )}
         <Button title={t(type ? "classTypes.save" : "classTypes.create")} onPress={save} busy={busy} disabled={!body} />
+        {type && type.archived_at === null && (
+          <Button variant="link" danger title={t("classTypes.archiveName", { name: type.name })} onPress={askArchive} disabled={busy} />
+        )}
       </ScrollView>
     </KeyboardAvoidingView>
   );
