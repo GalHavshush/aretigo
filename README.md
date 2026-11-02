@@ -1,8 +1,12 @@
-# Studio platform
+# Aretigo
 
-[![CI](https://github.com/GalHavshush/studio-platform/actions/workflows/ci.yml/badge.svg)](https://github.com/GalHavshush/studio-platform/actions/workflows/ci.yml)
+**Excellence in Motion.**
 
-A multi-tenant backend for small coach-led studios (BJJ, MMA, pilates, yoga, CrossFit, dance).
+[![CI](https://github.com/GalHavshush/aretigo/actions/workflows/ci.yml/badge.svg)](https://github.com/GalHavshush/aretigo/actions/workflows/ci.yml)
+
+Aretigo is a platform for small coach-led sports studios. The name joins *areté* (ἀρετή), the Ancient Greek idea of excellence and reaching one's full potential, with *go*, for movement and continuous progress.
+
+It is a multi-tenant backend (with a mobile app) for small coach-led studios (BJJ, MMA, pilates, yoga, CrossFit, dance).
 
 Most studio software is built around bookings and payments. This project is built around a different idea: **coaches build a shared history of each participant**. After a class the coach files a report, with a private note per attendee. Over time the studio, and the member, build on one record instead of scattered memories and chat messages.
 

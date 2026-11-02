@@ -20,7 +20,7 @@ from app.staff import router as staff_router
 from app.tenant import router as tenant_router
 from app.timeline import router as timeline_router
 
-app = FastAPI(title="Studio API")
+app = FastAPI(title="Aretigo API")
 app.include_router(auth_router)  # getting a token: login
 app.include_router(me_router)  # the logged-in user's own data
 app.include_router(tenant_router)  # the active studio's settings (enabled modules)

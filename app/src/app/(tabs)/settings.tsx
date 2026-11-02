@@ -109,6 +109,9 @@ export default function Settings() {
             {t("settings.poweredBy")}
           </Text>
         </View>
+        <Text variant="caption" color="textMuted" style={styles.slogan}>
+          {t("brand.slogan")}
+        </Text>
       </ScrollView>
 
       {picking && (
@@ -163,4 +166,5 @@ const styles = StyleSheet.create({
   who: { flex: 1 },
   segmented: { width: 190 },
   powered: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, marginTop: space.lg },
+  slogan: { textAlign: "center" },
 });
