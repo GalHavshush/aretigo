@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/api/client";
 
-import { typeOutcome, type ClassType, type TypeOutcome } from "./class-types";
+import { typeOutcome, type ClassType, type ClassTypeBody, type TypeOutcome } from "./class-types";
 
 type State =
   | { status: "loading" }
@@ -68,8 +68,8 @@ export function useClassTypes() {
   return {
     ...state,
     retry: () => load(),
-    create: (body: { name: string; attendance_mode?: "rsvp" | "booking" }) => act(() => api.POST("/class-types", { body })),
-    update: (id: string, body: { name: string; attendance_mode?: "rsvp" | "booking" }) =>
+    create: (body: ClassTypeBody) => act(() => api.POST("/class-types", { body })),
+    update: (id: string, body: ClassTypeBody) =>
       act(() => api.PUT("/class-types/{class_type_id}", { ...path(id), body })),
     archive: (id: string) => act(() => api.POST("/class-types/{class_type_id}/archive", path(id))),
     unarchive: (id: string) => act(() => api.POST("/class-types/{class_type_id}/unarchive", path(id))),

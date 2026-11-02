@@ -36,6 +36,16 @@ export const colors = {
   },
 } as const;
 
+// The colours a class type can wear on the schedule, by the name the API stores. Orange, peach and
+// blue are the app's own accent, soft and primary; the rest were picked to sit with them. Blue, green
+// and purple are lighter in dark mode so they still show on the navy.
+export const classColours = {
+  light: { orange: "#FF6B35", peach: "#F8C3A0", blue: "#00508E", green: "#2E7D5B", purple: "#6B4FA0", grey: "#8793A0" },
+  dark: { orange: "#FF6B35", peach: "#F8C3A0", blue: "#4F8FCB", green: "#4FB08A", purple: "#A58BDB", grey: "#8793A0" },
+} as const;
+export type ClassColour = keyof (typeof classColours)["light"];
+export const COLOURS = Object.keys(classColours.light) as ClassColour[];
+
 export type Scheme = keyof typeof colors;
 export type ColorName = keyof (typeof colors)["light"];
 
