@@ -8,6 +8,7 @@ import { Button } from "@/components/button";
 import { HomeHeader } from "@/components/home-header";
 import { HomeSection } from "@/components/home-section";
 import { MemberSections } from "@/components/member-sections";
+import { OwnerSections } from "@/components/owner-sections";
 import { NextClassCard, NextUpCard } from "@/components/home-cards";
 import { ReportsToWrite } from "@/components/reports-to-write";
 import { Screen } from "@/components/screen";
@@ -24,6 +25,20 @@ import { useWeekStart } from "@/schedule/use-week-start";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
+// A line with a name in it, between the layers of a Home.
+function Layer({ label }: { label: string }) {
+  const { colors } = useTheme();
+  return (
+    <View style={styles.layer}>
+      <View style={[styles.rule, { backgroundColor: colors.border }]} />
+      <Text variant="eyebrow" color="textMuted">
+        {label}
+      </Text>
+      <View style={[styles.rule, { backgroundColor: colors.border }]} />
+    </View>
+  );
+}
+
 // The coach's first page: the next class with who is coming, the rest of today and the reports to write.
 export function CoachToday() {
   const { studio: current, user } = useSession();
@@ -37,6 +52,7 @@ export function CoachToday() {
   const now = useNow(60_000);
   const zone = studio.timezone;
   const [refreshTick, setRefreshTick] = useState(0);
+  const owner = studio.role === "owner";
 
   const { next, later } = useMemo(
     () => splitToday(todaysClasses(schedule.sessions, user?.id ?? "", now, zone), now),
@@ -100,7 +116,13 @@ export function CoachToday() {
             <Button variant="link" title={t("common.tryAgain")} onPress={schedule.refresh} />
           </View>
         )}
-        {schedule.status === "ready" && (
+        {owner && (
+          <>
+            <OwnerSections schedule={schedule} now={now} refreshTick={refreshTick} />
+            {next && <Layer label={t("home.asCoach")} />}
+          </>
+        )}
+        {schedule.status === "ready" && (!owner || next) && (
           <HomeSection title={t("coach.teachingToday")}>
             {!next && <Text color="textMuted">{t("coach.nothingToday")}</Text>}
             {next && (
@@ -135,21 +157,17 @@ export function CoachToday() {
             )}
           </HomeSection>
         )}
-        <HomeSection
-          title={t("reports.title")}
-          aside={<Button variant="link" title={t("reports.all")} onPress={() => router.navigate("/reports")} />}
-        >
-          <ReportsToWrite limit={REPORTS_ON_TODAY} />
-        </HomeSection>
+        {!owner && (
+          <HomeSection
+            title={t("reports.title")}
+            aside={<Button variant="link" title={t("reports.all")} onPress={() => router.navigate("/reports")} />}
+          >
+            <ReportsToWrite limit={REPORTS_ON_TODAY} />
+          </HomeSection>
+        )}
         {studio.participantId && (
           <>
-            <View style={styles.layer}>
-              <View style={[styles.rule, { backgroundColor: colors.border }]} />
-              <Text variant="eyebrow" color="textMuted">
-                {t("home.asMember")}
-              </Text>
-              <View style={[styles.rule, { backgroundColor: colors.border }]} />
-            </View>
+            <Layer label={t("home.asMember")} />
             <MemberSections schedule={schedule} now={now} refreshTick={refreshTick} showNothing={false} />
           </>
         )}
