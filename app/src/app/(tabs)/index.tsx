@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
-import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
+import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
@@ -137,7 +137,24 @@ export default function Schedule() {
 
   return (
     <Screen>
-      <PageHeader title={t("tabs.schedule")} tag={<StudioBadge />} />
+      <PageHeader
+        title={t("tabs.schedule")}
+        tag={<StudioBadge />}
+        action={
+          isStaff(studio.role) ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("schedule.newClass")}
+              onPress={() => router.push("/session/new")}
+              style={[styles.add, { backgroundColor: colors.accent }]}
+            >
+              <Text variant="title" style={[styles.plus, { color: colors.onAccent }]}>
+                +
+              </Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
 
       {schedule.status === "loading" && <ActivityIndicator style={styles.center} color={colors.textMuted} />}
       {schedule.status === "error" && (
@@ -166,9 +183,6 @@ export default function Schedule() {
           }
           ListHeaderComponent={
             <View style={styles.header}>
-              {isStaff(studio.role) && (
-                <Button variant="outline" title={t("schedule.newClass")} onPress={() => router.push("/session/new")} />
-              )}
               <WeekStrip title={weekTitle(schedule.offset, t)} range={weekRange(shown, zone, t.locale, firstDay)} days={strip} />
               <View style={styles.weekButtons}>
                 <Button variant="outline" title={t("schedule.previousWeek")} disabled={schedule.busy === "week"} onPress={schedule.previousWeek} />
@@ -204,6 +218,8 @@ export default function Schedule() {
 }
 
 const styles = StyleSheet.create({
+  add: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
+  plus: { fontSize: 28, lineHeight: 32 },
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.sm },
   header: { gap: space.lg, paddingBottom: space.sm },
   between: { height: space.sm },

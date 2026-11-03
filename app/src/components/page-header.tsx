@@ -50,6 +50,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: space.xl,
     paddingBottom: space.sm,
   },
-  titles: { flex: 1, gap: space.xs },
+  titles: { flex: 1, gap: space.sm },
   subtitle: { fontSize: 14, lineHeight: 20 },
 });
