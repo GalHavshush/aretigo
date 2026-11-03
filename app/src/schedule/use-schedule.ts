@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 
-import { addDays, startOfDay, startOfWeek, type FirstDay } from "./time";
+import { addDays, startOfWeek, type FirstDay } from "./time";
 
 export type ScheduledSession = components["schemas"]["SessionListItem"];
 
@@ -12,29 +12,22 @@ const WEEK_DAYS = 7;
 
 type State = {
   status: "loading" | "ready" | "error";
-  sessions: ScheduledSession[]; // earliest first
+  sessions: ScheduledSession[]; // the shown week, earliest first
   classTypeNames: Record<string, string>;
   classTypeColours: Record<string, string>;
-  from: number; // the window loaded is [from, to), as instants: whole weeks, Monday to Monday
-  to: number;
-  shownFrom: number; // sessions before this instant are loaded but kept out of the list
-  busy: "refresh" | "earlier" | "later" | null;
+  offset: number; // the shown week, in weeks from the one we are in: -1 last week, 0 this week, 1 next week
+  busy: "refresh" | "week" | null;
   error: boolean; // the last load failed (the screen keeps whatever it already has)
 };
 
-function empty(timezone: string, firstDay: FirstDay): State {
-  const from = startOfWeek(Date.now(), timezone, firstDay);
-  return {
-    status: "loading",
-    sessions: [],
-    classTypeNames: {},
-    classTypeColours: {},
-    from,
-    to: addDays(from, WEEK_DAYS, timezone),
-    shownFrom: startOfDay(Date.now(), timezone),
-    busy: null,
-    error: false,
-  };
+function empty(): State {
+  return { status: "loading", sessions: [], classTypeNames: {}, classTypeColours: {}, offset: 0, busy: null, error: false };
+}
+
+/** The studio's week `offset` weeks from the one we are in, as the instants [from, to). */
+function weekWindow(offset: number, timezone: string, firstDay: FirstDay): [number, number] {
+  const from = addDays(startOfWeek(Date.now(), timezone, firstDay), offset * WEEK_DAYS, timezone);
+  return [from, addDays(from, WEEK_DAYS, timezone)];
 }
 
 async function fetchSessions(from: number, to: number): Promise<ScheduledSession[] | null> {
@@ -65,20 +58,13 @@ async function fetchClassTypes(): Promise<{ names: Record<string, string>; colou
   }
 }
 
-function merge(a: ScheduledSession[], b: ScheduledSession[]): ScheduledSession[] {
-  const byId = new Map([...a, ...b].map((s) => [s.id, s]));
-  return [...byId.values()].sort((x, y) => x.starts_at.localeCompare(y.starts_at) || x.id.localeCompare(y.id));
-}
-
 /**
- * The studio's sessions for the week we are in (seven days from `firstDay`, studio timezone), growing a week
- * at a time in either direction. The list starts at today: the earlier days of this week are loaded
- * but hidden until "earlier" is used. `sessions` is what the list shows, `all` is everything loaded
- * (the week strip marks the days that have classes). `refresh` goes back to the starting window,
- * and runs again by itself when the first day of the week changes.
+ * The studio's sessions for one week at a time (seven days from `firstDay`, studio timezone): the week we are
+ * in until `goToWeek` moves it. `refresh` goes back to this week, and runs again by itself when the first day
+ * of the week changes.
  */
 export function useSchedule(timezone: string, firstDay: FirstDay) {
-  const [state, setState] = useState<State>(() => empty(timezone, firstDay));
+  const [state, setState] = useState<State>(empty);
   const latest = useRef(state);
   useEffect(() => {
     latest.current = state;
@@ -90,9 +76,7 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
     busy.current = true;
     const first = latest.current.status === "loading";
     if (!first) setState((s) => ({ ...s, busy: "refresh" }));
-    const from = startOfWeek(Date.now(), timezone, firstDay);
-    const to = addDays(from, WEEK_DAYS, timezone);
-    const shownFrom = startOfDay(Date.now(), timezone);
+    const [from, to] = weekWindow(0, timezone, firstDay);
     const [sessions, types] = await Promise.all([fetchSessions(from, to), fetchClassTypes()]);
     busy.current = false;
     setState((s) =>
@@ -102,9 +86,7 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
             sessions,
             classTypeNames: types.names,
             classTypeColours: types.colours,
-            from,
-            to,
-            shownFrom,
+            offset: 0,
             busy: null,
             error: false,
           }
@@ -112,51 +94,34 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
     );
   }, [timezone, firstDay]);
 
-  const extend = useCallback(
-    async (direction: "earlier" | "later") => {
+  // The screen keeps the week it shows until the new one has arrived, so the strip and the list never disagree.
+  const goToWeek = useCallback(
+    async (change: -1 | 1) => {
       if (busy.current) return;
-      const { from, to, shownFrom } = latest.current;
-      // The days of this week before today are already loaded: the first "earlier" only shows them.
-      if (direction === "earlier" && shownFrom > from) {
-        setState((s) => ({ ...s, shownFrom: from }));
-        return;
-      }
       busy.current = true;
-      setState((s) => ({ ...s, busy: direction }));
-      const [newFrom, newTo] =
-        direction === "earlier" ? [addDays(from, -WEEK_DAYS, timezone), from] : [to, addDays(to, WEEK_DAYS, timezone)];
-      const more = await fetchSessions(newFrom, newTo);
+      setState((s) => ({ ...s, busy: "week" }));
+      const offset = latest.current.offset + change;
+      const [from, to] = weekWindow(offset, timezone, firstDay);
+      const sessions = await fetchSessions(from, to);
       busy.current = false;
-      setState((s) =>
-        more
-          ? {
-              ...s,
-              sessions: merge(s.sessions, more),
-              from: direction === "earlier" ? newFrom : s.from,
-              shownFrom: direction === "earlier" ? newFrom : s.shownFrom,
-              to: direction === "later" ? newTo : s.to,
-              busy: null,
-              error: false,
-            }
-          : { ...s, busy: null, error: true },
-      );
+      setState((s) => (sessions ? { ...s, sessions, offset, busy: null, error: false } : { ...s, busy: null, error: true }));
     },
-    [timezone],
+    [timezone, firstDay],
   );
 
   useEffect(() => {
     refresh();
   }, [refresh]);
 
-  // Coming back to the schedule (from creating a class, say) loads the same weeks again, quietly: the
-  // window the person has opened stays as it is, and what is on screen stays if the load fails.
+  // Coming back to the schedule (from creating a class, say) loads the shown week again, quietly: what is
+  // on screen stays if the load fails.
   const reload = useCallback(async () => {
     if (busy.current || latest.current.status !== "ready") return;
-    const { from, to } = latest.current;
+    const [from, to] = weekWindow(latest.current.offset, timezone, firstDay);
     const [sessions, types] = await Promise.all([fetchSessions(from, to), fetchClassTypes()]);
     if (sessions && types)
       setState((s) => ({ ...s, sessions, classTypeNames: types.names, classTypeColours: types.colours }));
-  }, []);
+  }, [timezone, firstDay]);
   useFocusEffect(
     useCallback(() => {
       reload();
@@ -165,10 +130,8 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
 
   return {
     ...state,
-    sessions: state.sessions.filter((s) => Date.parse(s.starts_at) >= state.shownFrom),
-    all: state.sessions,
     refresh,
-    showEarlier: () => extend("earlier"),
-    showLater: () => extend("later"),
+    previousWeek: () => goToWeek(-1),
+    nextWeek: () => goToWeek(1),
   };
 }

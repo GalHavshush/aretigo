@@ -1,5 +1,5 @@
 import { useRouter } from "expo-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, FlatList, RefreshControl, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -17,10 +17,10 @@ import { useSession, type Studio } from "@/auth/session";
 import { useT } from "@/i18n/use-language";
 import type { Translator } from "@/i18n/translate";
 import { useSchedule, type ScheduledSession } from "@/schedule/use-schedule";
-import { dayKey, formatDay, formatTime, startOfDay } from "@/schedule/time";
+import { addDays, dayKey, formatDay, formatTime, startOfDay, startOfWeek } from "@/schedule/time";
 import { useNow } from "@/schedule/use-now";
 import { useWeekStart } from "@/schedule/use-week-start";
-import { dayDate, todayStates, weekDays, weekRange } from "@/schedule/week";
+import { dayDate, todayStates, weekDays, weekRange, weekTitle } from "@/schedule/week";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
@@ -61,13 +61,20 @@ export default function Schedule() {
   const now = useNow(60_000); // "done" and "next" move on by themselves
   const zone = studio.timezone;
   const todayKey = dayKey(now, zone);
-  const days = useMemo(
-    () => withToday(groupByDay(schedule.sessions, zone, t), now, zone, t),
-    [schedule.sessions, zone, t, now],
-  );
+  // Any instant of the shown week will do for the strip: its first day.
+  const shown = addDays(startOfWeek(now, zone, firstDay), schedule.offset * 7, zone);
+  const [showPast, setShowPast] = useState(false);
+  // The days before today in the week we are in fold into one line above Today; other weeks show every day.
+  const { days, pastCount } = useMemo(() => {
+    const grouped = groupByDay(schedule.sessions, zone, t);
+    if (schedule.offset !== 0) return { days: grouped, pastCount: 0 };
+    const all = withToday(grouped, now, zone, t);
+    const past = all.filter((d) => d.key < todayKey).length;
+    return { days: showPast ? all : all.filter((d) => d.key >= todayKey), pastCount: past };
+  }, [schedule.sessions, schedule.offset, zone, t, now, todayKey, showPast]);
   const strip = useMemo(() => {
-    const withClasses = new Set(schedule.all.map((s) => dayKey(Date.parse(s.starts_at), zone)));
-    return weekDays(now, zone, t.locale, firstDay).map((d) => ({
+    const withClasses = new Set(schedule.sessions.map((s) => dayKey(Date.parse(s.starts_at), zone)));
+    return weekDays(shown, zone, t.locale, firstDay).map((d) => ({
       key: d.key,
       letter: d.letter,
       number: d.number,
@@ -76,7 +83,7 @@ export default function Schedule() {
       past: d.key < todayKey,
       hasClasses: withClasses.has(d.key),
     }));
-  }, [schedule.all, now, zone, t.locale, todayKey, firstDay]);
+  }, [schedule.sessions, shown, zone, t.locale, todayKey, firstDay]);
 
   const open = (id: string) => router.push({ pathname: "/session/[id]", params: { id } });
   const nameOf = (s: ScheduledSession) => schedule.classTypeNames[s.class_type_id] ?? t("schedule.classFallback");
@@ -152,35 +159,41 @@ export default function Schedule() {
           }}
           ItemSeparatorComponent={() => <View style={styles.between} />}
           refreshControl={
-            <RefreshControl refreshing={schedule.busy === "refresh"} onRefresh={schedule.refresh} />
+            <RefreshControl refreshing={schedule.busy === "refresh"} onRefresh={() => {
+                  setShowPast(false);
+                  schedule.refresh();
+                }} />
           }
           ListHeaderComponent={
             <View style={styles.header}>
               {isStaff(studio.role) && (
                 <Button variant="outline" title={t("schedule.newClass")} onPress={() => router.push("/session/new")} />
               )}
-              <WeekStrip title={t("schedule.thisWeek")} range={weekRange(now, zone, t.locale, firstDay)} days={strip} />
-              <Button
-                variant="outline"
-                title={t("schedule.showEarlier")}
-                busy={schedule.busy === "earlier"}
-                onPress={schedule.showEarlier}
-              />
-            </View>
-          }
-          ListFooterComponent={
-            <View style={styles.footer}>
+              <WeekStrip title={weekTitle(schedule.offset, t)} range={weekRange(shown, zone, t.locale, firstDay)} days={strip} />
+              <View style={styles.weekButtons}>
+                <Button variant="outline" title={t("schedule.previousWeek")} disabled={schedule.busy === "week"} onPress={schedule.previousWeek} />
+                <Text variant="caption" color="textMuted" style={styles.hint}>
+                  {schedule.offset !== 0 ? t("schedule.backToThisWeek") : ""}
+                </Text>
+                <Button variant="outline" title={t("schedule.followingWeek")} disabled={schedule.busy === "week"} onPress={schedule.nextWeek} />
+              </View>
               {schedule.error && (
                 <Text color="danger" accessibilityRole="alert">
                   {t("schedule.loadMoreError")}
                 </Text>
               )}
-              <Button
-                variant="outline"
-                title={t("schedule.showLater")}
-                busy={schedule.busy === "later"}
-                onPress={schedule.showLater}
-              />
+              {pastCount > 0 && (
+                <Button
+                  variant="link"
+                  title={showPast ? t("schedule.hideEarlier") : `${t.count("schedule.earlierDays", pastCount)} \u203a`}
+                  onPress={() => setShowPast(!showPast)}
+                />
+              )}
+              {days.length === 0 && (
+                <Text color="textMuted" style={styles.empty}>
+                  {t("schedule.nothingThisWeek")}
+                </Text>
+              )}
             </View>
           }
           renderItem={({ item }) => renderDay(item)}
@@ -195,7 +208,9 @@ const styles = StyleSheet.create({
   header: { gap: space.lg, paddingBottom: space.sm },
   between: { height: space.sm },
   gap: { gap: space.sm },
-  footer: { gap: space.sm, paddingTop: space.lg },
+  weekButtons: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  empty: { textAlign: "center" },
+  hint: { flex: 1, textAlign: "center" },
   nothing: { paddingHorizontal: space.xs, paddingBottom: space.lg },
   past: { opacity: 0.6 },
   day: { paddingTop: space.lg, paddingBottom: space.sm },

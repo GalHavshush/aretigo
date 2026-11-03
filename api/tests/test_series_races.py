@@ -25,12 +25,15 @@ async def running_series(engine, real_client):
         class_type_id = str(class_type.id)
         await db.commit()
     today = datetime.now(tz).date()
-    first = today + timedelta(days=(1 - today.weekday()) % 7) - timedelta(days=14)
+    tomorrow = today + timedelta(
+        days=1
+    )  # a weekday with no class today, as in the other series tests
+    first = tomorrow - timedelta(days=14)
     response = await real_client.post(
         "/series",
         json={
             "class_type_id": class_type_id,
-            "weekday": 1,
+            "weekday": tomorrow.weekday(),
             "start_time": "18:00",
             "duration_minutes": 60,
             "capacity": 8,

@@ -37,8 +37,8 @@ function MemberHome() {
   const now = useNow(60_000);
   const zone = studio.timezone;
 
-  const answer = useMemo(() => needsAnswer(schedule.all, now), [schedule.all, now]);
-  const next = useMemo(() => nextClasses(schedule.all, now), [schedule.all, now]);
+  const answer = useMemo(() => needsAnswer(schedule.sessions, now), [schedule.sessions, now]);
+  const next = useMemo(() => nextClasses(schedule.sessions, now), [schedule.sessions, now]);
   const coachNote = useMemo(
     () => (timeline.status === "ready" ? latestCoachNote(timeline.items, now) : null),
     [timeline, now],

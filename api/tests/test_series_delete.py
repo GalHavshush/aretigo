@@ -5,8 +5,8 @@ import pytest
 from sqlalchemy import func, select
 
 from app.models import ClassSeries, ClassSession
+from tests.test_series_generation import class_day, next_weekday, sessions_of
 from tests.test_series_generation import create as create_series
-from tests.test_series_generation import next_weekday, sessions_of
 from tests.test_session_delete import record
 
 
@@ -40,7 +40,7 @@ async def test_a_series_that_has_run_but_left_nothing_behind_can_go(
     client, two_tenants, db_session
 ):
     series_id = await create_series(
-        client, two_tenants, db_session, first_date=next_weekday(1) - timedelta(days=14)
+        client, two_tenants, db_session, first_date=next_weekday(class_day()) - timedelta(days=14)
     )
 
     response = await delete(client, two_tenants, two_tenants.a, "owner", series_id)

@@ -5,14 +5,14 @@ from sqlalchemy import select, update
 
 from app.models import ClassSession, ClassType, Participant, Rsvp, Tenant
 from tests.test_series import body, post
+from tests.test_series_generation import class_day, next_weekday, sessions_of
 from tests.test_series_generation import create as create_now
-from tests.test_series_generation import next_weekday, sessions_of
 from tests.test_sessions import add_class_type
 
 
 async def create(client, two_tenants, db_session, **overrides):
     """A Tuesday series whose four sessions all start at least a week from now."""
-    first = next_weekday(1) + timedelta(days=7)
+    first = next_weekday(class_day()) + timedelta(days=7)
     return await create_now(client, two_tenants, db_session, first_date=first, **overrides)
 
 
@@ -334,11 +334,8 @@ async def test_more_seats_let_the_waiting_list_in(client, two_tenants, db_sessio
     type_row = ClassType(tenant_id=a.id, name="Spin", attendance_mode="booking")
     db_session.add(type_row)
     await db_session.flush()
-    payload = body(
-        type_row.id,
-        first_date=(next_weekday(1) + timedelta(days=7)).isoformat(),
-        capacity=1,
-    )
+    first = next_weekday(class_day()) + timedelta(days=7)
+    payload = body(type_row.id, first_date=first.isoformat(), weekday=first.weekday(), capacity=1)
     series_id = (await post(client, two_tenants, a, "owner", payload)).json()["id"]
     session_id = (await sessions_of(db_session, series_id))[0].id
     going, waiting = (Participant(tenant_id=a.id, name=n) for n in ("Gail", "Wally"))

@@ -63,12 +63,12 @@ export default function NewSessionScreen() {
   const touched = useRef(false);
   useEffect(() => {
     if (prefilled || touched.current || schedule.status !== "ready" || classTypes.status !== "ready") return;
-    const patch = formFromLastClass(schedule.all, classTypes.types.map((c) => c.id), Date.now(), zone, user?.id);
+    const patch = formFromLastClass(schedule.sessions, classTypes.types.map((c) => c.id), Date.now(), zone, user?.id);
     if (patch) {
       setForm((f) => ({ ...f, ...patch }));
       setPrefilled(true);
     }
-  }, [prefilled, schedule.status, schedule.all, classTypes, zone, user?.id]);
+  }, [prefilled, schedule.status, schedule.sessions, classTypes, zone, user?.id]);
 
   const chosen = classTypes.status === "ready" ? classTypes.types.find((c) => c.id === form.classTypeId) : undefined;
   const seatsShown = showSeats(chosen, studio.modules);

@@ -1,5 +1,6 @@
 // What the schedule needs to draw "the week we are in": the seven days for the week strip, the range
 // under its title, and which of today's classes are over and which one is next.
+import type { Translator } from "@/i18n/translate";
 import { HOUR, addDays, dayKey, startOfWeek, type FirstDay } from "./time";
 
 export type WeekDay = {
@@ -66,4 +67,12 @@ export function dayDate(instant: number, timeZone: string, locale: string): stri
   return new Intl.DateTimeFormat(locale, { timeZone, weekday: "short", day: "numeric", month: "short" }).format(
     new Date(instant),
   );
+}
+
+/** "This week", "Next week", "Last week", then "In 2 weeks" / "3 weeks ago": the title for the week `offset` weeks away. */
+export function weekTitle(offset: number, t: Translator): string {
+  if (offset === 0) return t("schedule.thisWeek");
+  if (offset === 1) return t("schedule.nextWeek");
+  if (offset === -1) return t("schedule.lastWeek");
+  return t.count(offset > 0 ? "schedule.weeksAhead" : "schedule.weeksAgo", Math.abs(offset));
 }
