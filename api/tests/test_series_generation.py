@@ -107,6 +107,12 @@ def test_a_time_that_happens_twice_takes_the_first_one():
 # --- creating and extending through the API ---
 
 
+def class_day() -> int:
+    """The weekday the series tests use: tomorrow's, so no class of theirs falls on today, whatever day
+    or hour the tests run (a fixed weekday put one on today every week, and by evening it had passed)."""
+    return (datetime.now(UTC).weekday() + 1) % 7
+
+
 def next_weekday(day: int) -> date:
     """The first date today or later on this weekday. The test studios use UTC."""
     today = datetime.now(UTC).date()
@@ -116,7 +122,7 @@ def next_weekday(day: int) -> date:
 async def create(client, two_tenants, db_session, **overrides):
     a = two_tenants.a
     type_id = await add_class_type(db_session, a)
-    first = overrides.pop("first_date", next_weekday(1))
+    first = overrides.pop("first_date", next_weekday(class_day()))
     payload = body(type_id, first_date=first.isoformat(), weekday=first.weekday(), **overrides)
     response = await post(client, two_tenants, a, "owner", payload)
     assert response.status_code == 201
@@ -165,7 +171,7 @@ async def test_a_series_that_began_in_the_past_does_not_create_past_sessions(
     client, two_tenants, db_session
 ):
     series_id = await create(
-        client, two_tenants, db_session, first_date=next_weekday(1) - timedelta(weeks=3)
+        client, two_tenants, db_session, first_date=next_weekday(class_day()) - timedelta(weeks=3)
     )
 
     rows = await sessions_of(db_session, series_id)
@@ -175,7 +181,7 @@ async def test_a_series_that_began_in_the_past_does_not_create_past_sessions(
 
 
 async def test_last_date_limits_the_first_window(client, two_tenants, db_session):
-    first = next_weekday(1)
+    first = next_weekday(class_day())
     series_id = await create(
         client,
         two_tenants,

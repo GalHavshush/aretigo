@@ -4,8 +4,8 @@ import pytest
 from sqlalchemy import select, update
 
 from app.models import ClassReport, ClassSession, Participant, Rsvp
+from tests.test_series_generation import class_day, next_weekday, sessions_of
 from tests.test_series_generation import create as create_now
-from tests.test_series_generation import next_weekday, sessions_of
 
 
 async def started(client, two_tenants, db_session, **overrides):
@@ -15,7 +15,7 @@ async def started(client, two_tenants, db_session, **overrides):
         client,
         two_tenants,
         db_session,
-        first_date=next_weekday(1) - timedelta(days=14),
+        first_date=next_weekday(class_day()) - timedelta(days=14),
         **overrides,
     )
     past, *future = [s.id for s in await sessions_of(db_session, series_id)]
@@ -179,7 +179,7 @@ async def test_nothing_more_is_generated_after_ending(client, two_tenants, db_se
 
 async def test_an_earlier_last_date_is_never_pushed_later(client, two_tenants, db_session):
     a = two_tenants.a
-    first = next_weekday(1) - timedelta(days=21)
+    first = next_weekday(class_day()) - timedelta(days=21)
     series_id = await create_now(
         client,
         two_tenants,
@@ -196,7 +196,7 @@ async def test_an_earlier_last_date_is_never_pushed_later(client, two_tenants, d
 async def test_a_series_that_has_not_started_cannot_be_ended(client, two_tenants, db_session):
     a = two_tenants.a
     series_id = await create_now(
-        client, two_tenants, db_session, first_date=next_weekday(1) + timedelta(days=7)
+        client, two_tenants, db_session, first_date=next_weekday(class_day()) + timedelta(days=7)
     )
 
     response = await end(client, two_tenants, a, "owner", series_id)
