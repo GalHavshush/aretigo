@@ -76,6 +76,56 @@
         "title": "Attendee",
         "type": "object"
       },
+      "ClassCounts": {
+        "properties": {
+          "came": {
+            "title": "Came",
+            "type": "integer"
+          },
+          "didnt_show": {
+            "title": "Didnt Show",
+            "type": "integer"
+          },
+          "going": {
+            "title": "Going",
+            "type": "integer"
+          },
+          "maybe": {
+            "title": "Maybe",
+            "type": "integer"
+          },
+          "not_marked": {
+            "title": "Not Marked",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          },
+          "starts_at": {
+            "format": "date-time",
+            "title": "Starts At",
+            "type": "string"
+          },
+          "waitlist": {
+            "title": "Waitlist",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "session_id",
+          "starts_at",
+          "going",
+          "maybe",
+          "waitlist",
+          "came",
+          "didnt_show",
+          "not_marked"
+        ],
+        "title": "ClassCounts",
+        "type": "object"
+      },
       "ClassTypeIn": {
         "properties": {
           "attendance_mode": {
@@ -2129,6 +2179,85 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/attendance-counts": {
+      "get": {
+        "description": "One row per class starting in `[from, to)`, earliest first, with the counts above. A coach\ngets their own classes, an owner every class of the studio; a member gets `403\ninsufficient_role`. Cancelled classes are left out. A class nobody booked still has a row, with\nzeros. The range follows the schedule's rules: `from` included, `to` not, at most 62 days\n(`422 invalid_range`, `422 range_too_long`).\n\n`came` is people marked as attended, `didnt_show` people marked as not attended (never someone\nnobody marked), `not_marked` people with the plan \"going\" and no mark. All of it is one grouped\nquery: a class's people are counted with `FILTER`, so the cost does not grow with the number of\nclasses.",
+        "operationId": "attendance_counts_attendance_counts_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "from",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "title": "From",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "to",
+            "required": true,
+            "schema": {
+              "format": "date-time",
+              "title": "To",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ClassCounts"
+                  },
+                  "title": "Response Attendance Counts Attendance Counts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Attendance Counts",
+        "tags": [
+          "attendance"
+        ]
+      }
+    },
     "/auth/login": {
       "post": {
         "description": "Exchange email + password for tokens.\n\nReturns a short-lived access token (JWT, 15 min) to send as `Authorization: Bearer ...`, and\na long-lived refresh token (30 days). Any failure (unknown email, wrong password, account\nwithout a password) gives the same `401 invalid_credentials`.",

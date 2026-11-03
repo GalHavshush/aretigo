@@ -4,6 +4,35 @@
  */
 
 export interface paths {
+    "/attendance-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Attendance Counts
+         * @description One row per class starting in `[from, to)`, earliest first, with the counts above. A coach
+         *     gets their own classes, an owner every class of the studio; a member gets `403
+         *     insufficient_role`. Cancelled classes are left out. A class nobody booked still has a row, with
+         *     zeros. The range follows the schedule's rules: `from` included, `to` not, at most 62 days
+         *     (`422 invalid_range`, `422 range_too_long`).
+         *
+         *     `came` is people marked as attended, `didnt_show` people marked as not attended (never someone
+         *     nobody marked), `not_marked` people with the plan "going" and no mark. All of it is one grouped
+         *     query: a class's people are counted with `FILTER`, so the cost does not grow with the number of
+         *     classes.
+         */
+        get: operations["attendance_counts_attendance_counts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/login": {
         parameters: {
             query?: never;
@@ -838,6 +867,31 @@ export interface components {
              * Format: uuid
              */
             participant_id: string;
+        };
+        /** ClassCounts */
+        ClassCounts: {
+            /** Came */
+            came: number;
+            /** Didnt Show */
+            didnt_show: number;
+            /** Going */
+            going: number;
+            /** Maybe */
+            maybe: number;
+            /** Not Marked */
+            not_marked: number;
+            /**
+             * Session Id
+             * Format: uuid
+             */
+            session_id: string;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /** Waitlist */
+            waitlist: number;
         };
         /** ClassTypeIn */
         ClassTypeIn: {
@@ -1702,6 +1756,40 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    attendance_counts_attendance_counts_get: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClassCounts"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     login_auth_login_post: {
         parameters: {
             query?: never;
