@@ -69,13 +69,14 @@ type NextUpProps = {
   title: string;
   meta: string; // the length of the class
   counts: { value: string; label: string }[];
+  happened?: { value: string; label: string }[]; // came, didn't show, not marked: once the class has started
   whoLabel: string;
   attendanceLabel: string;
   onOpen: () => void;
 };
 
 // The coach's next class: when it is, how many are coming and the two things to do about it.
-export function NextUpCard({ when, time, title, meta, counts, whoLabel, attendanceLabel, onOpen }: NextUpProps) {
+export function NextUpCard({ when, time, title, meta, counts, happened = [], whoLabel, attendanceLabel, onOpen }: NextUpProps) {
   const { colors } = useTheme();
   return (
     <View style={[styles.card, styles.up, { backgroundColor: colors.surface, borderColor: colors.border }]}>
@@ -94,6 +95,13 @@ export function NextUpCard({ when, time, title, meta, counts, whoLabel, attendan
       {counts.length > 0 && (
         <View style={styles.counts}>
           {counts.map((c) => (
+            <Tile key={c.label} figure label={c.label} value={c.value} />
+          ))}
+        </View>
+      )}
+      {happened.length > 0 && (
+        <View style={styles.counts}>
+          {happened.map((c) => (
             <Tile key={c.label} figure label={c.label} value={c.value} />
           ))}
         </View>
