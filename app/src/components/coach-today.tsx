@@ -35,8 +35,8 @@ export function CoachToday() {
   const zone = studio.timezone;
 
   const { next, later } = useMemo(
-    () => splitToday(todaysClasses(schedule.all, user?.id ?? "", now, zone), now),
-    [schedule.all, user?.id, now, zone],
+    () => splitToday(todaysClasses(schedule.sessions, user?.id ?? "", now, zone), now),
+    [schedule.sessions, user?.id, now, zone],
   );
   const { counts, refresh } = useCounts([next, ...later].flatMap((s) => (s ? [s.id] : [])));
 

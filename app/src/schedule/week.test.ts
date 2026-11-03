@@ -1,6 +1,7 @@
 import { makeTranslator } from "@/i18n/translate";
 
-import { dayDate, weekDays, weekRange, todayStates } from "./week";
+import { addDays, startOfWeek } from "./time";
+import { dayDate, weekDays, weekRange, weekTitle, todayStates } from "./week";
 
 const JERUSALEM = "Asia/Jerusalem";
 const locale = makeTranslator("en").locale; // the locale the app formats dates with
@@ -100,4 +101,33 @@ test("a Sunday start runs the strip from Sunday to Saturday", () => {
   ]);
   expect(days.map((d) => d.letter)).toEqual(["S", "M", "T", "W", "T", "F", "S"]);
   expect(weekRange(iso("2026-10-29T10:00:00Z"), JERUSALEM, locale, 0)).toBe("25 Oct \u2013 31 Oct");
+});
+
+test("the title names last, this and next week, then counts the weeks", () => {
+  const t = makeTranslator("en");
+
+  expect([-2, -1, 0, 1, 3].map((n) => weekTitle(n, t))).toEqual([
+    "2 weeks ago",
+    "Last week",
+    "This week",
+    "Next week",
+    "In 3 weeks",
+  ]);
+});
+
+test("a shifted week's strip, from its first day, follows it across a clock change", () => {
+  // the week after Mon 19 Oct 2026 starts Mon 26 Oct, the day after Jerusalem's clocks went back
+  const first = addDays(startOfWeek(iso("2026-10-22T10:00:00Z"), JERUSALEM, 1), 7, JERUSALEM);
+  const days = weekDays(first, JERUSALEM, locale, 1);
+
+  expect(days.map((d) => d.key)).toEqual([
+    "2026-10-26",
+    "2026-10-27",
+    "2026-10-28",
+    "2026-10-29",
+    "2026-10-30",
+    "2026-10-31",
+    "2026-11-01",
+  ]);
+  expect(weekRange(first, JERUSALEM, locale, 1)).toBe("26 Oct – 1 Nov");
 });
