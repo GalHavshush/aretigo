@@ -9,7 +9,10 @@ import { Segmented } from "@/components/segmented";
 import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
 import { attendMessage } from "@/schedule/attendance";
+import { hasStarted } from "@/schedule/attendance-counts";
 import { markedCount, rollCall, type Person } from "@/schedule/roll-call";
+import { useAttendanceCounts } from "@/schedule/use-attendance-counts";
+import { useNow } from "@/schedule/use-now";
 import { useRollCall } from "@/schedule/use-roll-call";
 import type { SessionDetail } from "@/schedule/use-session";
 import { space } from "@/theme/tokens";
@@ -31,8 +34,13 @@ export function ClassStaff({ session, open, reloadKey }: Props) {
   const [tab, setTab] = useState<Tab>("going");
   const [adding, setAdding] = useState(false);
   const [note, setNote] = useState<string | null>(null);
+  const now = useNow(60_000);
+  // This class alone: the list holds the classes starting in the minute from its start.
+  const startsAt = Date.parse(session.starts_at);
+  const { counts: numbers, refresh } = useAttendanceCounts(startsAt, startsAt + 60_000);
   const counts = session.rsvp_counts;
   if (!counts) return null;
+  const after = numbers[session.id];
 
   const lists = state.status === "ready" ? rollCall(state.rsvps, state.came) : { going: [], maybe: [], waiting: [] };
   const people = lists[tab];
@@ -47,11 +55,17 @@ export function ClassStaff({ session, open, reloadKey }: Props) {
   async function tap(p: Person) {
     setNote(null);
     setNote(attendMessage(t, await mark({ participant_id: p.id, name: p.name }, !p.came)));
+    void refresh();
   }
 
   return (
     <View style={styles.group}>
       <Text variant="label">{summary}</Text>
+      {after && hasStarted(session.starts_at, now) && (
+        <Text variant="label" color="textMuted">
+          {t("roll.happened", { came: after.came, didntShow: after.didntShow, notMarked: after.notMarked })}
+        </Text>
+      )}
       <Segmented
         options={[
           { value: "going", label: `${t("rsvp.going")} ${counts.going}` },

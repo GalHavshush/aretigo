@@ -13,8 +13,9 @@ import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
 import { minutesUntil, REPORTS_ON_TODAY, splitToday, todaysClasses } from "@/schedule/coach-today";
-import { formatTime } from "@/schedule/time";
-import { useCounts } from "@/schedule/use-counts";
+import { addDays, formatTime, startOfDay } from "@/schedule/time";
+import { happened } from "@/schedule/attendance-counts";
+import { useAttendanceCounts } from "@/schedule/use-attendance-counts";
 import { useNow } from "@/schedule/use-now";
 import { useSchedule, type ScheduledSession } from "@/schedule/use-schedule";
 import { useWeekStart } from "@/schedule/use-week-start";
@@ -38,7 +39,8 @@ export function CoachToday() {
     () => splitToday(todaysClasses(schedule.sessions, user?.id ?? "", now, zone), now),
     [schedule.sessions, user?.id, now, zone],
   );
-  const { counts, refresh } = useCounts([next, ...later].flatMap((s) => (s ? [s.id] : [])));
+  const dayStart = startOfDay(now, zone);
+  const { counts, refresh } = useAttendanceCounts(dayStart, addDays(dayStart, 1, zone));
 
   const open = (id: string) => router.push({ pathname: "/session/[id]", params: { id } });
   const nameOf = (s: ScheduledSession) => schedule.classTypeNames[s.class_type_id] ?? t("schedule.classFallback");
@@ -65,6 +67,10 @@ export function CoachToday() {
         ]
       : [];
   };
+
+  const happenedLabel = { came: t("coach.came"), didntShow: t("coach.didntShow"), notMarked: t("coach.notMarked") };
+  const happenedFigures = (s: ScheduledSession) =>
+    happened(counts[s.id], s.starts_at, now).map((h) => ({ value: String(h.value), label: happenedLabel[h.key] }));
 
   return (
     <Screen>
@@ -98,6 +104,7 @@ export function CoachToday() {
             title={nameOf(next)}
             meta={t("coach.minutes", { n: minutes(next) })}
             counts={figures(next.id)}
+            happened={happenedFigures(next)}
             whoLabel={t("coach.who")}
             attendanceLabel={t("coach.attendance")}
             onOpen={() => open(next.id)}
