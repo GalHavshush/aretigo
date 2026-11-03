@@ -1,4 +1,5 @@
 // What the owner's Home shows, worked out from the week's sessions and kept apart from the screen so it can be tested.
+import { hasStarted, type Counts } from "./attendance-counts";
 import { addDays, dayKey } from "./time";
 import type { ScheduledSession } from "./use-schedule";
 
@@ -56,4 +57,49 @@ export function perCoach(sessions: ScheduledSession[], plans: Plans) {
     by.set(s.coach_id, row);
   }
   return [...by.values()].sort((a, b) => b.classes - a.classes || b.going - a.going);
+}
+
+/** Share of marked people who came, in whole percent: came ÷ (came + didn't show). Nobody marked gives none. */
+export function attendanceRate(came: number, didntShow: number): number | null {
+  return came + didntShow === 0 ? null : Math.round((100 * came) / (came + didntShow));
+}
+
+/** Classes that count for attendance: not cancelled and already started. */
+const happened = (sessions: ScheduledSession[], now: number) =>
+  sessions.filter((s) => live(s) && hasStarted(s.starts_at, now));
+
+/** The week's classes so far in one set of figures; people who planned to go and were never marked stay apart. */
+export function attendanceGlance(sessions: ScheduledSession[], counts: Record<string, Counts>, now: number) {
+  let came = 0;
+  let didntShow = 0;
+  let notMarked = 0;
+  for (const s of happened(sessions, now)) {
+    came += counts[s.id]?.came ?? 0;
+    didntShow += counts[s.id]?.didntShow ?? 0;
+    notMarked += counts[s.id]?.notMarked ?? 0;
+  }
+  return { came, didntShow, notMarked, rate: attendanceRate(came, didntShow) };
+}
+
+/** Each started class that has anyone to report on, the lowest rate first (no rate last), then the newest. */
+export function attendanceByClass(sessions: ScheduledSession[], counts: Record<string, Counts>, now: number) {
+  return happened(sessions, now)
+    .flatMap((session) => {
+      const c = counts[session.id];
+      if (!c || c.came + c.didntShow + c.notMarked === 0) return [];
+      return [{ session, came: c.came, didntShow: c.didntShow, notMarked: c.notMarked, rate: attendanceRate(c.came, c.didntShow) }];
+    })
+    .sort((a, b) => (a.rate ?? 101) - (b.rate ?? 101) || byStart(b.session, a.session));
+}
+
+/** Per coach, over the classes that have started: the rate and the number who did not show. */
+export function coachAttendance(sessions: ScheduledSession[], counts: Record<string, Counts>, now: number) {
+  const by = new Map<string, { came: number; didntShow: number }>();
+  for (const s of happened(sessions, now)) {
+    const row = by.get(s.coach_id) ?? { came: 0, didntShow: 0 };
+    row.came += counts[s.id]?.came ?? 0;
+    row.didntShow += counts[s.id]?.didntShow ?? 0;
+    by.set(s.coach_id, row);
+  }
+  return new Map([...by].map(([id, r]) => [id, { didntShow: r.didntShow, rate: attendanceRate(r.came, r.didntShow) }]));
 }

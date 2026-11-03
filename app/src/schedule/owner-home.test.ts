@@ -1,4 +1,5 @@
-import { FEW_GOING, needsAttention, perCoach, studioToday, weekGlance, type Plans } from "./owner-home";
+import type { Counts } from "./attendance-counts";
+import { attendanceByClass, attendanceGlance, attendanceRate, coachAttendance, FEW_GOING, needsAttention, perCoach, studioToday, weekGlance, type Plans } from "./owner-home";
 import type { ScheduledSession } from "./use-schedule";
 
 const at = (d: number, h: number) => `2026-11-${String(d).padStart(2, "0")}T${String(h).padStart(2, "0")}:00:00Z`;
@@ -65,4 +66,40 @@ test("coaches are listed busiest first with their classes and people going", () 
     { coachId: "b", classes: 2, going: 10 },
     { coachId: "a", classes: 1, going: 5 },
   ]);
+});
+
+const seen = (came: number, didntShow: number, notMarked = 0): Counts => ({ going: 0, maybe: 0, waitlist: 0, came, didntShow, notMarked });
+const after = Date.parse(at(3, 12));
+
+test("the rate is the share of marked people who came; nobody marked gives none", () => {
+  expect(attendanceRate(3, 1)).toBe(75);
+  expect(attendanceRate(0, 0)).toBeNull();
+  expect(attendanceRate(0, 2)).toBe(0);
+});
+
+test("the week so far adds up started classes only and keeps not marked apart", () => {
+  const list = [make("a", 2, 7), make("b", 3, 7), make("later", 3, 19), make("x", 2, 9, { status: "cancelled" })];
+  const c = { a: seen(3, 1), b: seen(2, 0, 2), later: seen(9, 9), x: seen(9, 9) };
+  expect(attendanceGlance(list, c, after)).toEqual({ came: 5, didntShow: 1, notMarked: 2, rate: 83 });
+});
+
+test("a week with nobody marked has no rate", () => {
+  expect(attendanceGlance([make("a", 2, 7)], { a: seen(0, 0, 4) }, after).rate).toBeNull();
+});
+
+test("classes come lowest rate first, with no rate last, and empty classes are left out", () => {
+  const list = [make("good", 2, 7), make("bad", 2, 9), make("unmarked", 2, 11), make("empty", 2, 13)];
+  const c = { good: seen(4, 0), bad: seen(1, 3), unmarked: seen(0, 0, 2), empty: seen(0, 0) };
+  expect(attendanceByClass(list, c, after).map((r) => r.session.id)).toEqual(["bad", "good", "unmarked"]);
+});
+
+test("each coach gets a rate and their no-shows from started classes", () => {
+  const list = [make("1", 2, 7), make("2", 3, 7, { coach_id: "b" }), make("3", 2, 9, { coach_id: "b" }), make("later", 3, 19)];
+  const c = { "1": seen(4, 1), "2": seen(1, 1), "3": seen(3, 0), later: seen(0, 5) };
+  expect(coachAttendance(list, c, after)).toEqual(
+    new Map([
+      ["a", { didntShow: 1, rate: 80 }],
+      ["b", { didntShow: 1, rate: 80 }],
+    ]),
+  );
 });

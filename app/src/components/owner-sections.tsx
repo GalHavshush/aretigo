@@ -11,7 +11,7 @@ import { ReportsToWrite } from "@/components/reports-to-write";
 import { Text } from "@/components/text";
 import { Tile } from "@/components/tile";
 import { useT } from "@/i18n/use-language";
-import { needsAttention, perCoach, studioToday, weekGlance } from "@/schedule/owner-home";
+import { attendanceByClass, attendanceGlance, coachAttendance, needsAttention, perCoach, studioToday, weekGlance } from "@/schedule/owner-home";
 import { REPORTS_ON_TODAY } from "@/schedule/coach-today";
 import { addDays, formatDay, formatTime, startOfDay, startOfWeek } from "@/schedule/time";
 import { useAttendanceCounts } from "@/schedule/use-attendance-counts";
@@ -45,6 +45,9 @@ export function OwnerSections({ schedule, now, refreshTick }: Props) {
   const attention = useMemo(() => needsAttention(sessions, plans, now), [sessions, plans, now]);
   const week = useMemo(() => weekGlance(sessions, plans, weekStart, zone), [sessions, plans, weekStart, zone]);
   const coaches = useMemo(() => perCoach(sessions, plans), [sessions, plans]);
+  const attended = useMemo(() => attendanceGlance(sessions, plans, now), [sessions, plans, now]);
+  const byClass = useMemo(() => attendanceByClass(sessions, plans, now), [sessions, plans, now]);
+  const byCoach = useMemo(() => coachAttendance(sessions, plans, now), [sessions, plans, now]);
 
   const open = (id: string) => router.push({ pathname: "/session/[id]", params: { id } });
   const nameOf = (s: ScheduledSession) => schedule.classTypeNames[s.class_type_id] ?? t("schedule.classFallback");
@@ -107,10 +110,40 @@ export function OwnerSections({ schedule, now, refreshTick }: Props) {
         </View>
       </HomeSection>
 
+      <HomeSection
+        title={t("owner.attendance")}
+        aside={attended.rate === null ? undefined : <Text variant="label">{t("owner.rate", { rate: attended.rate })}</Text>}
+      >
+        <View style={styles.row}>
+          <Tile figure label={t("coach.came")} value={String(attended.came)} />
+          <Tile figure label={t("coach.didntShow")} value={String(attended.didntShow)} />
+          <Tile figure label={t("coach.notMarked")} value={String(attended.notMarked)} />
+        </View>
+        {byClass.length === 0 && <Text color="textMuted">{t("owner.noneMarked")}</Text>}
+        {byClass.map((r) => (
+          <NextClassCard
+            key={r.session.id}
+            time={timeOf(r.session)}
+            title={nameOf(r.session)}
+            day={`${formatDay(startOfDay(Date.parse(r.session.starts_at), zone), now, zone, t)} · ${t("owner.classAttendance", { came: r.came, didntShow: r.didntShow, notMarked: r.notMarked })}`}
+            tag={r.rate === null ? undefined : `${r.rate}%`}
+            label={t("coach.rowLabel", { title: nameOf(r.session), time: timeOf(r.session) })}
+            onPress={() => open(r.session.id)}
+          />
+        ))}
+      </HomeSection>
+
       <HomeSection title={t("owner.coaches")}>
         {coaches.length === 0 && <Text color="textMuted">{t("owner.noCoaches")}</Text>}
         {coaches.map((c) => (
-          <Tile key={c.coachId} label={coachName(c.coachId) || t("owner.coachFallback")} value={`${t.count("owner.classCount", c.classes)} · ${t("coach.goingOnly", { going: c.going })}`} />
+          <Tile key={c.coachId} label={coachName(c.coachId) || t("owner.coachFallback")} value={[
+              t.count("owner.classCount", c.classes),
+              t("coach.goingOnly", { going: c.going }),
+              byCoach.get(c.coachId)?.rate != null && t("owner.coachAttendance", { rate: byCoach.get(c.coachId)!.rate!, didntShow: byCoach.get(c.coachId)!.didntShow }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          />
         ))}
       </HomeSection>
 
