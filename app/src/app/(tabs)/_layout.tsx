@@ -17,8 +17,8 @@ export default function TabsLayout() {
   const router = useRouter();
   const landed = useRef(false);
 
-  // "/" is the schedule; a member's and a coach's first page is Home, so they are sent there once when the tabs open.
-  const hasHome = studio?.role === "member" || studio?.role === "coach";
+  // "/" is the schedule; everyone's first page is Home, so they are sent there once when the tabs open.
+  const hasHome = !!studio;
   useEffect(() => {
     if (!hasHome || landed.current) return;
     landed.current = true;
@@ -30,7 +30,7 @@ export default function TabsLayout() {
       tabBar={(props) => <TabBar {...props} />}
       screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}
     >
-      {/* Home is the member's and the coach's first page; the owner gets theirs in a later step. */}
+      {/* Home is everyone's first page: member, coach and owner each see their own layers. */}
       <Tabs.Screen name="home" options={{ title: t("tabs.home"), href: hasHome ? undefined : null }} />
       <Tabs.Screen name="index" options={{ title: t("tabs.schedule") }} />
       <Tabs.Screen name="reports" options={{ title: t("tabs.reports"), href: studio && isStaff(studio.role) ? undefined : null }} />
