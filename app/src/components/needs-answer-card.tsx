@@ -25,9 +25,6 @@ export function NeedsAnswerCard({ sessions, more, nameOf, timeZone, now, onOpen 
     <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
       <View style={[styles.edge, { backgroundColor: colors.accent }]} />
       <View style={styles.body}>
-        <Text variant="eyebrow" color="textMuted" style={styles.title}>
-          {t("schedule.needsAnswer")}
-        </Text>
         {sessions.map((s, i) => {
           const start = Date.parse(s.starts_at);
           return (
@@ -64,7 +61,6 @@ const styles = StyleSheet.create({
   card: { flexDirection: "row", borderRadius: radius.lg - 4, borderWidth: 1, overflow: "hidden" },
   edge: { width: 4 },
   body: { flex: 1, paddingHorizontal: space.lg, paddingTop: space.md },
-  title: { paddingBottom: space.xs },
   row: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 56, paddingVertical: space.sm },
   text: { flex: 1 },
   more: { paddingBottom: space.md },

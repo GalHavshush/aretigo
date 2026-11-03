@@ -1,11 +1,13 @@
 import { useRouter } from "expo-router";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { ActivityIndicator, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession, type Studio } from "@/auth/session";
 import { Button } from "@/components/button";
 import { HomeHeader } from "@/components/home-header";
+import { HomeSection } from "@/components/home-section";
+import { MemberSections } from "@/components/member-sections";
 import { NextClassCard, NextUpCard } from "@/components/home-cards";
 import { ReportsToWrite } from "@/components/reports-to-write";
 import { Screen } from "@/components/screen";
@@ -34,6 +36,7 @@ export function CoachToday() {
   const schedule = useSchedule(studio.timezone, firstDay);
   const now = useNow(60_000);
   const zone = studio.timezone;
+  const [refreshTick, setRefreshTick] = useState(0);
 
   const { next, later } = useMemo(
     () => splitToday(todaysClasses(schedule.sessions, user?.id ?? "", now, zone), now),
@@ -83,6 +86,7 @@ export function CoachToday() {
             onRefresh={() => {
               schedule.refresh();
               refresh();
+              setRefreshTick((n) => n + 1);
             }}
           />
         }
@@ -96,46 +100,59 @@ export function CoachToday() {
             <Button variant="link" title={t("common.tryAgain")} onPress={schedule.refresh} />
           </View>
         )}
-        {schedule.status === "ready" && !next && <Text color="textMuted">{t("coach.nothingToday")}</Text>}
-        {next && (
-          <NextUpCard
-            when={whenOf(next)}
-            time={timeOf(next)}
-            title={nameOf(next)}
-            meta={t("coach.minutes", { n: minutes(next) })}
-            counts={figures(next.id)}
-            happened={happenedFigures(next)}
-            whoLabel={t("coach.who")}
-            attendanceLabel={t("coach.attendance")}
-            onOpen={() => open(next.id)}
-          />
-        )}
-        {later.length > 0 && (
-          <View style={styles.section}>
-            <Text variant="eyebrow" color="textMuted">
-              {t("coach.later")}
-            </Text>
-            {later.map((s) => (
-              <NextClassCard
-                key={s.id}
-                time={timeOf(s)}
-                title={nameOf(s)}
-                day={goingLine(s)}
-                label={t("coach.rowLabel", { title: nameOf(s), time: timeOf(s) })}
-                onPress={() => open(s.id)}
+        {schedule.status === "ready" && (
+          <HomeSection title={t("coach.teachingToday")}>
+            {!next && <Text color="textMuted">{t("coach.nothingToday")}</Text>}
+            {next && (
+              <NextUpCard
+                when={whenOf(next)}
+                time={timeOf(next)}
+                title={nameOf(next)}
+                meta={t("coach.minutes", { n: minutes(next) })}
+                counts={figures(next.id)}
+                happened={happenedFigures(next)}
+                whoLabel={t("coach.who")}
+                attendanceLabel={t("coach.attendance")}
+                onOpen={() => open(next.id)}
               />
-            ))}
-          </View>
+            )}
+            {later.length > 0 && (
+              <View style={styles.section}>
+                <Text variant="eyebrow" color="textMuted">
+                  {t("coach.later")}
+                </Text>
+                {later.map((s) => (
+                  <NextClassCard
+                    key={s.id}
+                    time={timeOf(s)}
+                    title={nameOf(s)}
+                    day={goingLine(s)}
+                    label={t("coach.rowLabel", { title: nameOf(s), time: timeOf(s) })}
+                    onPress={() => open(s.id)}
+                  />
+                ))}
+              </View>
+            )}
+          </HomeSection>
         )}
-        <View style={styles.section}>
-          <View style={styles.sectionHead}>
-            <Text variant="eyebrow" color="textMuted">
-              {t("reports.title")}
-            </Text>
-            <Button variant="link" title={t("reports.all")} onPress={() => router.navigate("/reports")} />
-          </View>
+        <HomeSection
+          title={t("reports.title")}
+          aside={<Button variant="link" title={t("reports.all")} onPress={() => router.navigate("/reports")} />}
+        >
           <ReportsToWrite limit={REPORTS_ON_TODAY} />
-        </View>
+        </HomeSection>
+        {studio.participantId && (
+          <>
+            <View style={styles.layer}>
+              <View style={[styles.rule, { backgroundColor: colors.border }]} />
+              <Text variant="eyebrow" color="textMuted">
+                {t("home.asMember")}
+              </Text>
+              <View style={[styles.rule, { backgroundColor: colors.border }]} />
+            </View>
+            <MemberSections schedule={schedule} now={now} refreshTick={refreshTick} showNothing={false} />
+          </>
+        )}
       </ScrollView>
     </Screen>
   );
@@ -144,6 +161,7 @@ export function CoachToday() {
 const styles = StyleSheet.create({
   body: { padding: space.xl, paddingTop: space.md, gap: space.xl },
   section: { gap: space.sm },
-  sectionHead: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
+  layer: { flexDirection: "row", alignItems: "center", gap: space.md },
+  rule: { flex: 1, height: 1 },
   center: { alignItems: "center", gap: space.sm },
 });
