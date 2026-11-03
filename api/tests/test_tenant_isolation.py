@@ -151,6 +151,11 @@ async def _list_attendees(client, headers):
     return await client.get(f"/sessions/{uuid.uuid4()}/attendees", headers=headers)
 
 
+async def _attendance_counts(client, headers):
+    params = {"from": "2026-01-01T00:00:00Z", "to": "2026-02-01T00:00:00Z"}
+    return await client.get("/attendance-counts", params=params, headers=headers)
+
+
 async def _report_queue(client, headers):
     params = {"from": "2026-10-01T00:00:00+00:00", "to": "2026-10-08T00:00:00+00:00"}
     return await client.get("/report-queue", params=params, headers=headers)
@@ -190,6 +195,7 @@ TENANT_SCOPED_ENDPOINTS: dict[tuple[str, str], object] = {
     ("POST", "/sessions/{session_id}/attendance"): _attendance,
     ("GET", "/sessions/{session_id}/attendees"): _list_attendees,
     ("GET", "/report-queue"): _report_queue,
+    ("GET", "/attendance-counts"): _attendance_counts,
     ("PUT", "/sessions/{session_id}/report"): _write_report,
     ("GET", "/sessions/{session_id}/report"): _read_report,
     ("GET", "/staff"): _list_staff,

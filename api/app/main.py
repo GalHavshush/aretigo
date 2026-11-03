@@ -6,6 +6,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.attendance import router as attendance_router
+from app.attendance_counts import router as attendance_counts_router
 from app.auth import router as auth_router
 from app.bookings import router as bookings_router
 from app.class_types import router as class_types_router
@@ -29,6 +30,7 @@ app.include_router(sessions_router)  # one occurrence of a class: when, and who 
 app.include_router(series_router)  # weekly rules that sessions are generated from
 app.include_router(bookings_router)  # RSVPs, seats and the waitlist
 app.include_router(attendance_router)  # who actually came
+app.include_router(attendance_counts_router)  # how many planned, came and did not
 app.include_router(reports_router)  # the coach's report on a session
 app.include_router(report_queue_router)  # the classes whose report a coach can write
 app.include_router(staff_router)  # who can teach: the owner's coach picker
