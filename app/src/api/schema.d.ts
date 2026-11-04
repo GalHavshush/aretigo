@@ -134,7 +134,7 @@ export interface paths {
          * @description Create a class type in the studio named by `X-Tenant-Id`. Owner only.
          *
          *     The studio comes from the verified header, never from the body. `attendance_mode` defaults to
-         *     `rsvp` `colour` to `orange` and `description` to none; `booking` needs the studio's booking module (`403 module_disabled`). A name the studio
+         *     `rsvp` `colour` to `orange`, `description` to none and `group_ids` to none (a class type for everyone; a group of another studio is `422 invalid_group`); `booking` needs the studio's booking module (`403 module_disabled`). A name the studio
          *     already has, in any letter case and even on an archived type, is `409 class_type_name_taken`.
          */
         post: operations["create_class_type_class_types_post"];
@@ -261,9 +261,9 @@ export interface paths {
          *     person needs one: deleting the last is `409 last_group`.
          *
          *     The studio's row is locked first, so two owners deleting two different groups at the same
-         *     moment cannot both see "another one is left" and leave the studio with none. A group that people
-         *     still belong to is `409 group_in_use` (the foreign key refuses, so it also holds if someone is
-         *     moved into it at the same moment). Class types joining in later (step 73) refuse it too.
+         *     moment cannot both see "another one is left" and leave the studio with none. A group that
+         *     people belong to, or that a class type is for, is `409 group_in_use` (the foreign keys refuse,
+         *     so it also holds if someone is moved into it at the same moment).
          */
         delete: operations["delete_group_groups__group_id__delete"];
         options?: never;
@@ -984,6 +984,8 @@ export interface components {
             colour?: ("orange" | "peach" | "blue" | "green" | "purple" | "grey") | null;
             /** Description */
             description?: string | null;
+            /** Group Ids */
+            group_ids?: string[] | null;
             /** Name */
             name: string;
         };
@@ -997,6 +999,8 @@ export interface components {
             colour: string;
             /** Description */
             description: string | null;
+            /** Group Ids */
+            group_ids: string[];
             /**
              * Id
              * Format: uuid

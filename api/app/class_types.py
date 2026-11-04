@@ -4,13 +4,13 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, StringConstraints
-from sqlalchemy import func, select, true, update
+from sqlalchemy import delete, func, select, true, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
 from app.deps import TenantContext, TenantCtx, require_role, studio_has_module
-from app.models import ClassType
+from app.models import ClassType, ClassTypeGroup, Group
 from app.text import NoNul
 
 router = APIRouter(prefix="/class-types", tags=["class types"])
@@ -33,6 +33,9 @@ class ClassTypeIn(BaseModel):
     colour: Colour | None = None
     # Omitted: none when creating, unchanged when updating; empty text clears it.
     description: Description | None = None
+    # The groups the class type is for. Omitted: none (everyone) when creating, unchanged when
+    # updating; a list sets exactly those groups; an empty list means everyone.
+    group_ids: list[uuid.UUID] | None = None
 
 
 class ClassTypeOut(BaseModel):
@@ -44,6 +47,76 @@ class ClassTypeOut(BaseModel):
     colour: str
     description: str | None
     archived_at: datetime | None
+    # Sorted by group name. Empty means everyone.
+    group_ids: list[uuid.UUID]
+
+
+def _out(row: ClassType, group_ids: list[uuid.UUID]) -> ClassTypeOut:
+    return ClassTypeOut(
+        id=row.id,
+        name=row.name,
+        attendance_mode=row.attendance_mode,
+        colour=row.colour,
+        description=row.description,
+        archived_at=row.archived_at,
+        group_ids=group_ids,
+    )
+
+
+async def _groups_of(
+    session: AsyncSession, class_type_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, list[uuid.UUID]]:
+    """The group ids of each class type, sorted by group name, in one query. A class type with no
+    groups is not in the result."""
+    found: dict[uuid.UUID, list[uuid.UUID]] = {}
+    rows = await session.execute(
+        select(ClassTypeGroup.class_type_id, ClassTypeGroup.group_id)
+        .join(Group, Group.id == ClassTypeGroup.group_id)
+        .where(ClassTypeGroup.class_type_id.in_(class_type_ids))
+        .order_by(func.lower(Group.name), Group.id)
+    )
+    for class_type_id, group_id in rows:
+        found.setdefault(class_type_id, []).append(group_id)
+    return found
+
+
+async def _check_groups(
+    session: AsyncSession, ctx: TenantContext, group_ids: list[uuid.UUID]
+) -> set[uuid.UUID]:
+    """The ids as a set (repeats count once), every one a group of this studio (`422
+    invalid_group` otherwise). Called before anything is written, so a refusal leaves nothing."""
+    wanted = set(group_ids)
+    if wanted:
+        known = await session.scalar(
+            select(func.count())
+            .select_from(Group)
+            .where(Group.tenant_id == ctx.tenant_id, Group.id.in_(wanted))
+        )
+        if known != len(wanted):
+            raise HTTPException(status_code=422, detail="invalid_group")
+    return wanted
+
+
+async def _set_groups(
+    session: AsyncSession, ctx: TenantContext, class_type_id: uuid.UUID, wanted: set[uuid.UUID]
+) -> None:
+    """Make `wanted` (already checked) exactly the groups of the class type. If a group is deleted
+    at the very moment of the write, the same-studio key refuses it: the same `422 invalid_group`."""
+    try:
+        async with (
+            session.begin_nested()
+        ):  # a savepoint, so a refused write leaves the session usable
+            await session.execute(
+                delete(ClassTypeGroup).where(ClassTypeGroup.class_type_id == class_type_id)
+            )
+            session.add_all(
+                ClassTypeGroup(tenant_id=ctx.tenant_id, class_type_id=class_type_id, group_id=g)
+                for g in wanted
+            )
+    except IntegrityError as error:
+        if "fk_class_type_groups_group_same_tenant" not in str(error.orig):
+            raise
+        raise HTTPException(status_code=422, detail="invalid_group")
 
 
 async def _require_booking_module(
@@ -106,7 +179,9 @@ async def list_class_types(
     if not include_archived:
         query = query.where(ClassType.archived_at.is_(None))
     rows = await session.scalars(query.order_by(ClassType.name))
-    return [ClassTypeOut.model_validate(row) for row in rows]
+    rows = list(rows)
+    groups = await _groups_of(session, [row.id for row in rows])
+    return [_out(row, groups.get(row.id, [])) for row in rows]
 
 
 @router.post("", status_code=201)
@@ -116,11 +191,12 @@ async def create_class_type(
     """Create a class type in the studio named by `X-Tenant-Id`. Owner only.
 
     The studio comes from the verified header, never from the body. `attendance_mode` defaults to
-    `rsvp` `colour` to `orange` and `description` to none; `booking` needs the studio's booking module (`403 module_disabled`). A name the studio
+    `rsvp` `colour` to `orange`, `description` to none and `group_ids` to none (a class type for everyone; a group of another studio is `422 invalid_group`); `booking` needs the studio's booking module (`403 module_disabled`). A name the studio
     already has, in any letter case and even on an archived type, is `409 class_type_name_taken`.
     """
     await _require_booking_module(session, ctx, body.attendance_mode, current_mode="rsvp")
     await _require_free_name(session, ctx, body.name)
+    wanted = await _check_groups(session, ctx, body.group_ids or [])
     row = ClassType(
         tenant_id=ctx.tenant_id,
         name=body.name,
@@ -130,8 +206,10 @@ async def create_class_type(
     )
     session.add(row)
     await _flush_or_name_taken(session)  # also assigns the id
-    created = ClassTypeOut.model_validate(row)  # read before commit, which expires `row`
-    await session.commit()
+    if wanted:
+        await _set_groups(session, ctx, row.id, wanted)
+    created = _out(row, (await _groups_of(session, [row.id])).get(row.id, []))
+    await session.commit()  # after reading `created`: a commit expires `row`
     return created
 
 
@@ -158,6 +236,7 @@ async def update_class_type(
         raise HTTPException(status_code=404, detail="class_type_not_found")
     await _require_booking_module(session, ctx, body.attendance_mode, row.attendance_mode)
     await _require_free_name(session, ctx, body.name, own_id=row.id)
+    wanted = None if body.group_ids is None else await _check_groups(session, ctx, body.group_ids)
     row.name = body.name
     if body.attendance_mode is not None:
         row.attendance_mode = body.attendance_mode
@@ -166,7 +245,9 @@ async def update_class_type(
     if body.description is not None:
         row.description = body.description or None
     await _flush_or_name_taken(session)
-    renamed = ClassTypeOut.model_validate(row)
+    if wanted is not None:
+        await _set_groups(session, ctx, row.id, wanted)
+    renamed = _out(row, (await _groups_of(session, [row.id])).get(row.id, []))
     await session.commit()
     return renamed
 
@@ -193,7 +274,7 @@ async def _set_archived(
         .values(archived_at=datetime.now(UTC) if archived else None)
     )
     await session.refresh(row)  # the UPDATE bypassed the loaded object
-    result = ClassTypeOut.model_validate(row)
+    result = _out(row, (await _groups_of(session, [row.id])).get(row.id, []))
     await session.commit()
     return result
 

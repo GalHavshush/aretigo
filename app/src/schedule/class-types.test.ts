@@ -19,6 +19,7 @@ const type = (over: Partial<ClassType> = {}): ClassType => ({
   colour: "orange",
   description: null,
   archived_at: null,
+  group_ids: [],
   ...over,
 });
 

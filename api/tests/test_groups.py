@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Group, Participant, Tenant
+from app.models import ClassType, ClassTypeGroup, Group, Participant, Tenant
 from tests.test_booking_race import auth, booking_session
 
 
@@ -216,6 +216,26 @@ async def test_a_group_with_people_cannot_be_deleted(client, two_tenants, db_ses
     assert response.status_code == 409
     assert response.json() == {"detail": "group_in_use"}
     assert await names(db_session, a) == ["Adults", "Kids"]
+
+
+async def test_a_group_a_class_type_is_for_cannot_be_deleted(client, two_tenants, db_session):
+    a = two_tenants.a
+    kids = await add_group(db_session, a, "Kids")  # nobody is in it: only the class type uses it
+    row = ClassType(tenant_id=a.id, name="Junior")
+    db_session.add(row)
+    await db_session.flush()
+    db_session.add(ClassTypeGroup(tenant_id=a.id, class_type_id=row.id, group_id=kids))
+    await db_session.flush()
+    headers = two_tenants.headers(a.users["owner"], a.id)
+
+    refused = await client.delete(f"/groups/{kids}", headers=headers)
+    await client.put(
+        f"/class-types/{row.id}", json={"name": "Junior", "group_ids": []}, headers=headers
+    )
+    allowed = await client.delete(f"/groups/{kids}", headers=headers)
+
+    assert (refused.status_code, refused.json()) == (409, {"detail": "group_in_use"})
+    assert allowed.status_code == 204
 
 
 async def test_a_group_can_go_once_its_people_have_moved(client, two_tenants, db_session):
