@@ -620,7 +620,9 @@ export interface paths {
         /**
          * List Sessions
          * @description The studio's sessions that start in `[from, to)`, earliest first, each with the caller's own
-         *     plan (`my_rsvp`, null when unanswered). Any member.
+         *     plan (`my_rsvp`, null when unanswered). Any member; a member only gets the classes made for
+         *     them (`visibility.py`): classes for everyone, for their group, or ones they already have a plan
+         *     or attendance for. Coaches and owners get every class.
          *
          *     Both times need an offset. `from` is included and `to` is not, so back-to-back ranges neither
          *     overlap nor miss a session. Invalid ranges get `422 invalid_range` (`to` not after `from`) or
@@ -660,8 +662,9 @@ export interface paths {
          *     The coach's name is visible to every member; their email never is. `my_rsvp` is the caller's
          *     own plan (`going`, `not_going`, `maybe`, `waitlist`) or null; `my_attended` is whether they
          *     themselves said they came (true, false, or null when not recorded), a separate fact from the
-         *     plan, and never anyone else's. A session of another studio gets
-         *     the same `404 session_not_found` as one that does not exist, so ids cannot be probed.
+         *     plan, and never anyone else's. A session of another studio, and for a member one that is not
+         *     made for them (see `list_sessions`), gets the same `404 session_not_found` as one that does
+         *     not exist, so ids cannot be probed.
          */
         get: operations["get_session_by_id_sessions__session_id__get"];
         put?: never;
@@ -711,7 +714,8 @@ export interface paths {
          *     member can record it until 24 hours after the session ends (`409 checkin_closed` after that);
          *     coaches and owners have no end. Not on a cancelled session (`409 session_cancelled`). Sending it again
          *     changes the answer and refreshes `confirmed_at`. A session of another studio gets
-         *     `404 session_not_found`.
+         *     `404 session_not_found`, and so does, for a member, a class not made for them that they have no
+         *     plan or attendance for (`visibility.py`).
          */
         post: operations["record_attendance_sessions__session_id__attendance_post"];
         delete?: never;
@@ -824,7 +828,9 @@ export interface paths {
          *     An upsert: the first call creates the RSVP and later calls change it, so repeating a request is
          *     fine. It is only an intention; attendance after the class is a separate step. The RSVP belongs
          *     to the caller's participant in this studio, never to one named by the client. A session of
-         *     another studio gets `404 session_not_found`; a cancelled one gets `409 session_cancelled`.
+         *     another studio gets `404 session_not_found`, and so does, for a member, a class that is not
+         *     made for them and that they have no plan for yet (`visibility.py`); a cancelled one gets
+         *     `409 session_cancelled`.
          *
          *     In a booking-mode class (module on) a `going` takes one of `capacity` seats. When all are taken
          *     the answer is still 200 but the status is `waitlist`: the person waits in line, and the earliest

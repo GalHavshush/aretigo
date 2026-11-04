@@ -4115,7 +4115,7 @@
     },
     "/sessions": {
       "get": {
-        "description": "The studio's sessions that start in `[from, to)`, earliest first, each with the caller's own\nplan (`my_rsvp`, null when unanswered). Any member.\n\nBoth times need an offset. `from` is included and `to` is not, so back-to-back ranges neither\noverlap nor miss a session. Invalid ranges get `422 invalid_range` (`to` not after `from`) or\n`422 range_too_long` (over 62 days).",
+        "description": "The studio's sessions that start in `[from, to)`, earliest first, each with the caller's own\nplan (`my_rsvp`, null when unanswered). Any member; a member only gets the classes made for\nthem (`visibility.py`): classes for everyone, for their group, or ones they already have a plan\nor attendance for. Coaches and owners get every class.\n\nBoth times need an offset. `from` is included and `to` is not, so back-to-back ranges neither\noverlap nor miss a session. Invalid ranges get `422 invalid_range` (`to` not after `from`) or\n`422 range_too_long` (over 62 days).",
         "operationId": "list_sessions_sessions_get",
         "parameters": [
           {
@@ -4313,7 +4313,7 @@
         ]
       },
       "get": {
-        "description": "One session of this studio, with its class type's name, the coach's name, the caller's own\nRSVP and attendance, the seats left (booking classes with a limit) and, for coaches and owners, how many chose\neach plan. Any member.\n\nThe coach's name is visible to every member; their email never is. `my_rsvp` is the caller's\nown plan (`going`, `not_going`, `maybe`, `waitlist`) or null; `my_attended` is whether they\nthemselves said they came (true, false, or null when not recorded), a separate fact from the\nplan, and never anyone else's. A session of another studio gets\nthe same `404 session_not_found` as one that does not exist, so ids cannot be probed.",
+        "description": "One session of this studio, with its class type's name, the coach's name, the caller's own\nRSVP and attendance, the seats left (booking classes with a limit) and, for coaches and owners, how many chose\neach plan. Any member.\n\nThe coach's name is visible to every member; their email never is. `my_rsvp` is the caller's\nown plan (`going`, `not_going`, `maybe`, `waitlist`) or null; `my_attended` is whether they\nthemselves said they came (true, false, or null when not recorded), a separate fact from the\nplan, and never anyone else's. A session of another studio, and for a member one that is not\nmade for them (see `list_sessions`), gets the same `404 session_not_found` as one that does\nnot exist, so ids cannot be probed.",
         "operationId": "get_session_by_id_sessions__session_id__get",
         "parameters": [
           {
@@ -4451,7 +4451,7 @@
     },
     "/sessions/{session_id}/attendance": {
       "post": {
-        "description": "Record whether someone actually came (`attended`), as opposed to their RSVP plan.\n\nMembers record their own. An owner can record anyone's on any session, a coach anyone's on\nsessions they teach (`403 not_your_session` otherwise); a member naming someone else gets\n`403 insufficient_role`. The person must be in this studio (`404 participant_not_found`).\nAllowed from 15 minutes before the session starts (`409 checkin_not_open` before that). A\nmember can record it until 24 hours after the session ends (`409 checkin_closed` after that);\ncoaches and owners have no end. Not on a cancelled session (`409 session_cancelled`). Sending it again\nchanges the answer and refreshes `confirmed_at`. A session of another studio gets\n`404 session_not_found`.",
+        "description": "Record whether someone actually came (`attended`), as opposed to their RSVP plan.\n\nMembers record their own. An owner can record anyone's on any session, a coach anyone's on\nsessions they teach (`403 not_your_session` otherwise); a member naming someone else gets\n`403 insufficient_role`. The person must be in this studio (`404 participant_not_found`).\nAllowed from 15 minutes before the session starts (`409 checkin_not_open` before that). A\nmember can record it until 24 hours after the session ends (`409 checkin_closed` after that);\ncoaches and owners have no end. Not on a cancelled session (`409 session_cancelled`). Sending it again\nchanges the answer and refreshes `confirmed_at`. A session of another studio gets\n`404 session_not_found`, and so does, for a member, a class not made for them that they have no\nplan or attendance for (`visibility.py`).",
         "operationId": "record_attendance_sessions__session_id__attendance_post",
         "parameters": [
           {
@@ -4806,7 +4806,7 @@
     },
     "/sessions/{session_id}/rsvp": {
       "put": {
-        "description": "Set the caller's own plan for a session: going, not_going or maybe. Any member.\n\nAn upsert: the first call creates the RSVP and later calls change it, so repeating a request is\nfine. It is only an intention; attendance after the class is a separate step. The RSVP belongs\nto the caller's participant in this studio, never to one named by the client. A session of\nanother studio gets `404 session_not_found`; a cancelled one gets `409 session_cancelled`.\n\nIn a booking-mode class (module on) a `going` takes one of `capacity` seats. When all are taken\nthe answer is still 200 but the status is `waitlist`: the person waits in line, and the earliest\nwaiting person is promoted to `going` when a seat frees up. `maybe` and `not_going` never take\na seat (and take you off the waitlist), and repeating `going` keeps your seat or your place.",
+        "description": "Set the caller's own plan for a session: going, not_going or maybe. Any member.\n\nAn upsert: the first call creates the RSVP and later calls change it, so repeating a request is\nfine. It is only an intention; attendance after the class is a separate step. The RSVP belongs\nto the caller's participant in this studio, never to one named by the client. A session of\nanother studio gets `404 session_not_found`, and so does, for a member, a class that is not\nmade for them and that they have no plan for yet (`visibility.py`); a cancelled one gets\n`409 session_cancelled`.\n\nIn a booking-mode class (module on) a `going` takes one of `capacity` seats. When all are taken\nthe answer is still 200 but the status is `waitlist`: the person waits in line, and the earliest\nwaiting person is promoted to `going` when a seat frees up. `maybe` and `not_going` never take\na seat (and take you off the waitlist), and repeating `going` keeps your seat or your place.",
         "operationId": "rsvp_to_session_sessions__session_id__rsvp_put",
         "parameters": [
           {
