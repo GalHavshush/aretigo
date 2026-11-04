@@ -11,6 +11,7 @@ from app.models import (
     ClassReport,
     ClassSession,
     ClassType,
+    Group,
     Membership,
     Participant,
     ParticipantNote,
@@ -356,7 +357,7 @@ async def test_a_member_cannot_ask_for_anyone_elses_timeline(client, two_tenants
     assert other.status_code == nonexistent.status_code == 404
     assert other.text == nonexistent.text  # indistinguishable from "no such participant"
     assert other.json() == {"detail": "participant_not_found"}
-    assert mine.json() == {"items": [], "next_cursor": None}
+    assert (mine.json()["items"], mine.json()["next_cursor"]) == ([], None)
 
 
 # --- ordering and pagination ---
@@ -504,6 +505,25 @@ async def test_a_forged_cursor_cannot_widen_what_a_member_sees(client, two_tenan
 
 
 # --- studios ---
+
+
+async def test_the_timeline_says_whose_it_is_and_which_group(client, two_tenants, db_session):
+    a = two_tenants.a
+    maya = await participant(db_session, a, "member")
+    kids = Group(tenant_id=a.id, name="Kids")
+    db_session.add(kids)
+    await db_session.flush()
+    kids_id = kids.id
+    person = await db_session.get(Participant, maya)
+    person.group_id = kids_id
+    name = person.name
+    await db_session.flush()
+
+    staff = await get(client, two_tenants, a, "coach", maya)
+    own = await get(client, two_tenants, a, "member", maya)
+
+    expected = {"id": str(maya), "name": name, "group_id": str(kids_id)}
+    assert staff.json()["person"] == own.json()["person"] == expected
 
 
 async def test_another_studios_participant_is_not_found(client, two_tenants, db_session):

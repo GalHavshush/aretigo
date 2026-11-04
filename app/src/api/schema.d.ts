@@ -418,6 +418,9 @@ export interface paths {
          * @description The classes a participant is connected to, newest first (upcoming ones first), a page at a
          *     time: pass the previous response's `next_cursor` to continue (`null` = the last page).
          *
+         *     Both answers start with `person` (id, name and group of whose timeline it is), so a screen can
+         *     show the group and an owner can change it (`PUT /participants/{id}/group`).
+         *
          *     - **Coach or owner:** any participant of the studio. A class appears when the participant has
          *       an RSVP or attendance row for it, or a note. Every note is shown with its author (id and name)
          *       and whether it is shared, and so is the summary of any class that has a report.
@@ -1115,6 +1118,7 @@ export interface components {
             items: components["schemas"]["MemberTimelineItem"][];
             /** Next Cursor */
             next_cursor: string | null;
+            person: components["schemas"]["TimelinePerson"];
         };
         /** MemberTimelineItem */
         MemberTimelineItem: {
@@ -1757,6 +1761,7 @@ export interface components {
             items: components["schemas"]["StaffTimelineItem"][];
             /** Next Cursor */
             next_cursor: string | null;
+            person: components["schemas"]["TimelinePerson"];
         };
         /** StaffTimelineItem */
         StaffTimelineItem: {
@@ -1849,6 +1854,24 @@ export interface components {
              * Format: uuid
              */
             id: string;
+        };
+        /**
+         * TimelinePerson
+         * @description Whose timeline it is: enough for the screen's header and to change their group.
+         */
+        TimelinePerson: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** TokenResponse */
         TokenResponse: {
