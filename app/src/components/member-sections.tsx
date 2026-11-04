@@ -80,7 +80,7 @@ export function MemberSections({ schedule, now, refreshTick, showNothing }: Prop
       {coachNote && (
         <HomeSection title={t("home.fromCoaches")} aside={<Button variant="link" title={t("home.all")} onPress={() => router.navigate("/timeline")} />}>
           <CoachNoteCard
-            when={`${coachNote.entry.class_type_name} · ${dayOf(Date.parse(coachNote.entry.starts_at))}`}
+            when={t.join([coachNote.entry.class_type_name, dayOf(Date.parse(coachNote.entry.starts_at))])}
             tag={t("home.noteTag")}
             body={coachNote.note.body}
             label={coachNote.entry.class_type_name}

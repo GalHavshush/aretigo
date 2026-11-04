@@ -172,7 +172,7 @@ function Details({ session, stale, rsvp, attend, cancel, remove }: DetailsProps)
     inSeries: session.series_id !== null,
     canReport: canWriteReport(session, openedAt),
   });
-  const classLine = `${session.class_type_name} · ${formatDay(startOfDay(start, zone), now, zone, t)}`;
+  const classLine = t.join([session.class_type_name, formatDay(startOfDay(start, zone), now, zone, t)]);
 
   function pick(action: ClassAction) {
     if (action === "edit") router.push({ pathname: "/session/edit/[id]", params: { id: session.id } });

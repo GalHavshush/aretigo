@@ -24,7 +24,7 @@ export function SeriesCard({ seriesId, className }: { seriesId: string; classNam
       <Text variant="eyebrow" color="textMuted">
         {t("editSession.thisWeek")}
       </Text>
-      <Text variant="title">{`${t("series.every", { day: weekdayName(found.weekday, t.locale) })} · ${className}`}</Text>
+      <Text variant="title">{t.join([t("series.every", { day: weekdayName(found.weekday, t.locale) }), className])}</Text>
       <Text color="textMuted">{t("editSession.thisDayOnly")}</Text>
       <Button
         variant="link"

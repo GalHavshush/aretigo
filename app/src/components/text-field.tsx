@@ -36,6 +36,7 @@ export function TextField({ label, style, onFocus, onBlur, ...rest }: Props) {
             borderColor: focused ? colors.primary : colors.border,
             color: colors.text,
             fontFamily: familyFor(fontFamily.semibold, language),
+            writingDirection: "auto", // follows what is typed, not the app language
           },
           style,
         ]}

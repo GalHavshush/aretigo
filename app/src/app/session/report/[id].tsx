@@ -43,7 +43,7 @@ export default function ReportScreen() {
   // "Morning Yoga · Tue 3 Nov": the header's second line and the note sheet's class line
   const classLine =
     detail.status === "ready" && studio
-      ? `${detail.session.class_type_name} · ${formatDay(startOfDay(Date.parse(detail.session.starts_at), studio.timezone), now, studio.timezone, t)}`
+      ? t.join([detail.session.class_type_name, formatDay(startOfDay(Date.parse(detail.session.starts_at), studio.timezone), now, studio.timezone, t)])
       : "";
 
   return (

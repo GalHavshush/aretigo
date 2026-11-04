@@ -83,3 +83,23 @@ test("every Hebrew text fills in the same values as the English one (a .one form
     expect({ key, holes: holes(text, key) }).toEqual({ key, holes: holes(en[key as keyof typeof en], key) });
   }
 });
+
+test("a Hebrew sentence isolates the name inside it, numbers stay plain", () => {
+  const he = makeTranslator("he");
+
+  expect(he("home.hi", { name: "Olivia" })).toBe("היי ⁨Olivia⁩");
+  expect(he("roll.marked", { n: 2, total: 9 })).toBe("2 מתוך 9 סומנו");
+});
+
+test("an English sentence isolates a Hebrew name but leaves a Latin one alone", () => {
+  const en = makeTranslator("en");
+
+  expect(en("home.hi", { name: "Olivia" })).toBe("Hi Olivia");
+  expect(en("home.hi", { name: "מאיה" })).toBe("Hi ⁨מאיה⁩");
+});
+
+test("join puts a dot between the parts, skips empty ones and isolates where needed", () => {
+  expect(makeTranslator("en").join(["Morning Yoga", "Tue 3 Nov", undefined, false])).toBe("Morning Yoga · Tue 3 Nov");
+  expect(makeTranslator("en").join(["יוגה", "Tue 3 Nov"])).toBe("⁨יוגה⁩ · Tue 3 Nov");
+  expect(makeTranslator("he").join(["Pilot Studio", "בעלים"])).toBe("⁨Pilot Studio⁩ · ⁨בעלים⁩");
+});

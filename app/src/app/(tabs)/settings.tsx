@@ -67,7 +67,7 @@ export default function Settings() {
             <View style={styles.who}>
               <Text>{user?.name}</Text>
               <Text variant="caption" color="textMuted">
-                {`${studio.name} · ${roleLabel(t, studio.role)}`}
+                {t.join([studio.name, roleLabel(t, studio.role)])}
               </Text>
             </View>
             {canSwitch && (

@@ -35,7 +35,7 @@ export function typeRows(
     const weekly = series.filter((s) => s.class_type_id === c.id).length;
     const mode = t(c.attendance_mode === "booking" ? "classTypes.booking" : "classTypes.rsvp");
     const parts = [mode, groupNames(groups, c.group_ids), weekly > 0 ? t.count("classTypes.weekly", weekly) : ""];
-    return { id: c.id, name: c.name, colour: c.colour, note: parts.filter(Boolean).join(" \u00b7 ") };
+    return { id: c.id, name: c.name, colour: c.colour, note: t.join(parts) };
   });
 }
 
