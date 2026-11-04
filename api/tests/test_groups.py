@@ -5,7 +5,7 @@ import pytest
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Group, Tenant
+from app.models import Group, Participant, Tenant
 from tests.test_booking_race import auth, booking_session
 
 
@@ -202,9 +202,9 @@ async def test_the_last_group_cannot_be_deleted(client, two_tenants, db_session)
     assert await names(db_session, a) == ["Adults"]
 
 
-async def test_the_starter_group_can_go_once_another_exists(client, two_tenants, db_session):
+async def test_a_group_with_people_cannot_be_deleted(client, two_tenants, db_session):
     a = two_tenants.a
-    await add_group(db_session, a, "Kids")
+    await add_group(db_session, a, "Kids")  # so Adults is not the last group
     adults = await db_session.scalar(
         select(Group.id).where(Group.tenant_id == a.id, Group.name == "Adults")
     )
@@ -212,6 +212,28 @@ async def test_the_starter_group_can_go_once_another_exists(client, two_tenants,
     response = await client.delete(
         f"/groups/{adults}", headers=two_tenants.headers(a.users["owner"], a.id)
     )
+
+    assert response.status_code == 409
+    assert response.json() == {"detail": "group_in_use"}
+    assert await names(db_session, a) == ["Adults", "Kids"]
+
+
+async def test_a_group_can_go_once_its_people_have_moved(client, two_tenants, db_session):
+    a = two_tenants.a
+    kids = await add_group(db_session, a, "Kids")
+    adults = await db_session.scalar(
+        select(Group.id).where(Group.tenant_id == a.id, Group.name == "Adults")
+    )
+    headers = two_tenants.headers(a.users["owner"], a.id)
+    for person in await db_session.scalars(
+        select(Participant.id).where(Participant.tenant_id == a.id)
+    ):
+        moved = await client.put(
+            f"/participants/{person}/group", json={"group_id": str(kids)}, headers=headers
+        )
+        assert moved.status_code == 200
+
+    response = await client.delete(f"/groups/{adults}", headers=headers)
 
     assert response.status_code == 204
     assert await names(db_session, a) == ["Kids"]

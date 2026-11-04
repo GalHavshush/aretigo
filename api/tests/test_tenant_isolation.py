@@ -66,6 +66,12 @@ async def _delete_group(client, headers):
     return await client.delete(f"/groups/{uuid.uuid4()}", headers=headers)
 
 
+async def _set_group(client, headers):
+    return await client.put(
+        f"/participants/{uuid.uuid4()}/group", json={"group_id": str(uuid.uuid4())}, headers=headers
+    )
+
+
 async def _create_series(client, headers):
     return await client.post("/series", json={}, headers=headers)
 
@@ -196,6 +202,7 @@ TENANT_SCOPED_ENDPOINTS: dict[tuple[str, str], object] = {
     ("POST", "/groups"): _create_group,
     ("PUT", "/groups/{group_id}"): _rename_group,
     ("DELETE", "/groups/{group_id}"): _delete_group,
+    ("PUT", "/participants/{participant_id}/group"): _set_group,
     ("POST", "/series"): _create_series,
     ("GET", "/series"): _list_series,
     ("GET", "/series/{series_id}"): _get_series,

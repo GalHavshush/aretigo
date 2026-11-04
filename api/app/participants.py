@@ -7,16 +7,18 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, StringConstraints
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
 from app.deps import TenantContext, TenantCtx, is_staff, require_role
-from app.models import Participant, ParticipantNote, User
+from app.models import Group, Participant, ParticipantNote, User
 from app.text import NoNul
 
 router = APIRouter(prefix="/participants", tags=["participants"])
 
 CoachCtx = Annotated[TenantContext, Depends(require_role("coach"))]
+OwnerCtx = Annotated[TenantContext, Depends(require_role("owner"))]
 
 SearchText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=100), NoNul]
 
@@ -26,6 +28,16 @@ class ParticipantHit(BaseModel):
 
     id: uuid.UUID
     name: str
+    group_id: uuid.UUID
+
+
+class GroupChange(BaseModel):
+    group_id: uuid.UUID
+
+
+class ParticipantGroup(BaseModel):
+    participant_id: uuid.UUID
+    group_id: uuid.UUID
 
 
 class StaffNote(BaseModel):
@@ -114,7 +126,7 @@ async def search_participants(
     when members can be removed (step 50b).
     """
     hits = (
-        select(Participant.id, Participant.name)
+        select(Participant.id, Participant.name, Participant.group_id)
         # Outer join: someone without an account has no user row, so `deleted_at` is NULL and they stay.
         .outerjoin(User, User.id == Participant.user_id)
         .where(Participant.tenant_id == ctx.tenant_id, User.deleted_at.is_(None))
@@ -123,4 +135,47 @@ async def search_participants(
     )
     if q:
         hits = hits.where(Participant.name.icontains(q, autoescape=True))
-    return [ParticipantHit(id=r.id, name=r.name) for r in await session.execute(hits)]
+    return [
+        ParticipantHit(id=r.id, name=r.name, group_id=r.group_id)
+        for r in await session.execute(hits)
+    ]
+
+
+@router.put("/{participant_id}/group")
+async def set_group(
+    participant_id: uuid.UUID,
+    body: GroupChange,
+    ctx: OwnerCtx,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> ParticipantGroup:
+    """Move a participant into another group of the studio (a teen becomes an adult). Owner only;
+    putting someone in the group they are already in is fine (200).
+
+    A participant or a group of another studio gets the same `404 participant_not_found` or
+    `404 group_not_found` as a missing one, so ids cannot be probed. If the group is deleted at the
+    very moment of the move, the same-studio key refuses the write and the answer is the same
+    `404 group_not_found`.
+    """
+    person = await session.scalar(
+        select(Participant).where(
+            Participant.id == participant_id, Participant.tenant_id == ctx.tenant_id
+        )
+    )
+    if person is None:
+        raise HTTPException(status_code=404, detail="participant_not_found")
+    group = await session.scalar(
+        select(Group.id).where(Group.id == body.group_id, Group.tenant_id == ctx.tenant_id)
+    )
+    if group is None:
+        raise HTTPException(status_code=404, detail="group_not_found")
+    try:
+        # A savepoint, so a refused write leaves the session usable.
+        async with session.begin_nested():
+            person.group_id = group
+    except IntegrityError as error:
+        if "fk_participants_group_same_tenant" not in str(error.orig):
+            raise
+        raise HTTPException(status_code=404, detail="group_not_found")
+    result = ParticipantGroup(participant_id=person.id, group_id=person.group_id)
+    await session.commit()
+    return result

@@ -8,7 +8,7 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import text
+from sqlalchemy import event, select, text
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.pool import NullPool
@@ -253,3 +253,18 @@ def assert_tenant_isolation(two_tenants: TwoTenants):
                 }, f"a {role} of one studio got {foreign.status_code} when naming another studio"
 
     return check
+
+
+@event.listens_for(Participant, "before_insert")
+def _tests_put_new_participants_in_their_studios_group(mapper, connection, target):
+    """Tests build participants by the dozen and rarely care about the group. The app never does
+    this (a participant always names its group: the seed, the migration, later the invite flow), but
+    a test that does not pass one lands in its studio's first group. A studio without a group (or an
+    unknown studio) still fails the NOT NULL, as it should."""
+    if target.group_id is None:
+        target.group_id = connection.scalar(
+            select(Group.id)
+            .where(Group.tenant_id == target.tenant_id)
+            .order_by(Group.name)
+            .limit(1)
+        )

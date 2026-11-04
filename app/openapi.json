@@ -267,6 +267,20 @@
         "title": "ExtendOut",
         "type": "object"
       },
+      "GroupChange": {
+        "properties": {
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "group_id"
+        ],
+        "title": "GroupChange",
+        "type": "object"
+      },
       "GroupIn": {
         "properties": {
           "name": {
@@ -623,9 +637,34 @@
         "title": "NoteOut",
         "type": "object"
       },
+      "ParticipantGroup": {
+        "properties": {
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "participant_id": {
+            "format": "uuid",
+            "title": "Participant Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "participant_id",
+          "group_id"
+        ],
+        "title": "ParticipantGroup",
+        "type": "object"
+      },
       "ParticipantHit": {
         "description": "A search result: just enough to pick the person. Never an email.",
         "properties": {
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -638,7 +677,8 @@
         },
         "required": [
           "id",
-          "name"
+          "name",
+          "group_id"
         ],
         "title": "ParticipantHit",
         "type": "object"
@@ -2872,7 +2912,7 @@
     },
     "/groups/{group_id}": {
       "delete": {
-        "description": "Delete a group of this studio. Owner only. A studio always keeps one group, because every\nperson needs one: deleting the last is `409 last_group`.\n\nThe studio's row is locked first, so two owners deleting two different groups at the same\nmoment cannot both see \"another one is left\" and leave the studio with none. Refusing a group\nthat people or class types still use comes with those links (steps 72 and 73).",
+        "description": "Delete a group of this studio. Owner only. A studio always keeps one group, because every\nperson needs one: deleting the last is `409 last_group`.\n\nThe studio's row is locked first, so two owners deleting two different groups at the same\nmoment cannot both see \"another one is left\" and leave the studio with none. A group that people\nstill belong to is `409 group_in_use` (the foreign key refuses, so it also holds if someone is\nmoved into it at the same moment). Class types joining in later (step 73) refuse it too.",
         "operationId": "delete_group_groups__group_id__delete",
         "parameters": [
           {
@@ -3165,6 +3205,81 @@
           }
         ],
         "summary": "Search Participants",
+        "tags": [
+          "participants"
+        ]
+      }
+    },
+    "/participants/{participant_id}/group": {
+      "put": {
+        "description": "Move a participant into another group of the studio (a teen becomes an adult). Owner only;\nputting someone in the group they are already in is fine (200).\n\nA participant or a group of another studio gets the same `404 participant_not_found` or\n`404 group_not_found` as a missing one, so ids cannot be probed. If the group is deleted at the\nvery moment of the move, the same-studio key refuses the write and the answer is the same\n`404 group_not_found`.",
+        "operationId": "set_group_participants__participant_id__group_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "participant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Participant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GroupChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ParticipantGroup"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Set Group",
         "tags": [
           "participants"
         ]

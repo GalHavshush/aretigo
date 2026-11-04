@@ -1,7 +1,7 @@
 import pytest
 from sqlalchemy import select
 
-from app.models import Membership, Participant, Tenant, User
+from app.models import Group, Membership, Participant, Tenant, User
 from app.security import create_access_token
 from app.seed import seed
 
@@ -53,6 +53,7 @@ async def test_each_studio_gives_its_own_participant(get_me, db_session):
     other = Tenant(name="Another Studio", slug="another-studio", timezone="UTC")
     db_session.add(other)
     await db_session.flush()
+    db_session.add(Group(tenant_id=other.id, name="Adults"))  # a studio always has a group
     coach_id = await db_session.scalar(select(User.id).where(User.email == "coach@example.com"))
     db_session.add_all(
         [

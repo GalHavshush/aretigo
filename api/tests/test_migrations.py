@@ -230,3 +230,48 @@ def test_groups_migration_gives_every_existing_studio_the_adults_group(alembic_c
         command.downgrade(alembic_cfg, "base")
 
     assert [tuple(g) for g in groups] == [("a", "Adults"), ("b", "Adults")]
+
+
+def test_group_migration_puts_everyone_in_their_studios_group(alembic_cfg, test_db_url):
+    async def run(work):
+        engine = create_async_engine(test_db_url, poolclass=NullPool)
+        async with engine.begin() as conn:
+            result = await work(conn)
+        await engine.dispose()
+        return result
+
+    async def insert_people(conn):
+        await conn.execute(
+            text(
+                "INSERT INTO tenants (name, slug, timezone) VALUES ('A', 'a', 'UTC'), ('B', 'b', 'UTC')"
+            )
+        )
+        # The groups migration already ran, so studios made after it need their group by hand.
+        await conn.execute(
+            text("INSERT INTO groups (tenant_id, name) SELECT id, 'Adults' FROM tenants")
+        )
+        await conn.execute(
+            text(
+                "INSERT INTO participants (tenant_id, name) SELECT id, 'Kid of ' || slug FROM tenants"
+            )
+        )
+
+    async def read(conn):
+        rows = await conn.execute(
+            text(
+                "SELECT p.name, g.name, p.tenant_id = g.tenant_id FROM participants p"
+                " JOIN groups g ON g.id = p.group_id ORDER BY p.name"
+            )
+        )
+        return [tuple(r) for r in rows]
+
+    try:
+        command.downgrade(alembic_cfg, "base")
+        command.upgrade(alembic_cfg, "e5b9c2d71a38")  # the revision just before person groups
+        asyncio.run(run(insert_people))
+        command.upgrade(alembic_cfg, "head")
+        people = asyncio.run(run(read))
+    finally:
+        command.downgrade(alembic_cfg, "base")
+
+    assert people == [("Kid of a", "Adults", True), ("Kid of b", "Adults", True)]
