@@ -12,7 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 import app.class_types
 from app.db import get_session
 from app.deps import ROLE_RANK, TenantContext, require_role
-from app.models import ClassType, Tenant, User
+from app.models import ClassType, ClassTypeGroup, Group, Tenant, User
 from app.security import create_access_token
 from app.seed import PILOT_TENANT
 
@@ -99,6 +99,7 @@ async def test_owner_renames_a_class_type(client, two_tenants, db_session):
         "colour": "orange",
         "description": None,
         "archived_at": None,
+        "group_ids": [],
     }
 
 
@@ -672,3 +673,156 @@ async def test_two_simultaneous_creates_of_one_name_give_one_201_and_one_409(
     assert {r.json().get("detail") for r in responses if r.status_code == 409} == {
         "class_type_name_taken"
     }
+
+
+# --- groups (step 73): none means everyone ---
+
+
+async def add_group(db_session, studio, name) -> uuid.UUID:
+    row = Group(tenant_id=studio.id, name=name)
+    db_session.add(row)
+    await db_session.flush()
+    return row.id
+
+
+def owner_headers(two_tenants, studio):
+    return two_tenants.headers(studio.users["owner"], studio.id)
+
+
+async def test_a_class_type_is_for_everyone_until_groups_are_chosen(client, two_tenants):
+    a = two_tenants.a
+
+    created = await client.post(
+        "/class-types", json={"name": "Open"}, headers=owner_headers(two_tenants, a)
+    )
+    listed = await client.get("/class-types", headers=two_tenants.headers(a.users["member"], a.id))
+
+    assert created.json()["group_ids"] == []
+    assert [c["group_ids"] for c in listed.json()] == [[]]
+
+
+async def test_an_owner_creates_a_class_type_for_some_groups(client, two_tenants, db_session):
+    a = two_tenants.a
+    kids = await add_group(db_session, a, "Kids")
+    teens = await add_group(db_session, a, "Teens")
+
+    response = await client.post(
+        "/class-types",
+        json={"name": "Junior BJJ", "group_ids": [str(teens), str(kids), str(kids)]},
+        headers=owner_headers(two_tenants, a),
+    )
+
+    assert response.status_code == 201
+    assert response.json()["group_ids"] == [str(kids), str(teens)]  # by name, repeats count once
+
+
+async def test_the_groups_come_back_sorted_by_name_to_any_member(client, two_tenants, db_session):
+    a = two_tenants.a
+    zed = await add_group(db_session, a, "Zed")
+    kids = await add_group(db_session, a, "Kids")
+    row_id = (await add_class_type(db_session, a, "BJJ")).id
+    db_session.add_all(
+        ClassTypeGroup(tenant_id=a.id, class_type_id=row_id, group_id=g) for g in (zed, kids)
+    )
+    await db_session.flush()
+
+    response = await client.get("/class-types", headers=two_tenants.headers(a.users["coach"], a.id))
+
+    assert response.json()[0]["group_ids"] == [str(kids), str(zed)]
+
+
+async def test_an_update_replaces_the_groups_and_an_empty_list_means_everyone(
+    client, two_tenants, db_session
+):
+    a = two_tenants.a
+    kids = await add_group(db_session, a, "Kids")
+    teens = await add_group(db_session, a, "Teens")
+    row_id = (await add_class_type(db_session, a, "BJJ")).id
+    headers = owner_headers(two_tenants, a)
+
+    first = await client.put(
+        f"/class-types/{row_id}", json={"name": "BJJ", "group_ids": [str(kids)]}, headers=headers
+    )
+    second = await client.put(
+        f"/class-types/{row_id}", json={"name": "BJJ", "group_ids": [str(teens)]}, headers=headers
+    )
+    kept = await client.put(
+        f"/class-types/{row_id}", json={"name": "BJJ 2"}, headers=headers
+    )  # omitted
+    cleared = await client.put(
+        f"/class-types/{row_id}", json={"name": "BJJ 2", "group_ids": []}, headers=headers
+    )
+
+    assert first.json()["group_ids"] == [str(kids)]
+    assert second.json()["group_ids"] == [str(teens)]
+    assert kept.json()["group_ids"] == [str(teens)]
+    assert cleared.json()["group_ids"] == []
+
+
+async def test_a_group_of_another_studio_or_an_unknown_one_is_refused(
+    client, two_tenants, db_session
+):
+    a, b = two_tenants.a, two_tenants.b
+    theirs = await add_group(db_session, b, "Seniors")
+    mine = await add_group(db_session, a, "Kids")
+    row_id = (await add_class_type(db_session, a, "BJJ")).id
+    headers = owner_headers(two_tenants, a)
+
+    foreign = await client.put(
+        f"/class-types/{row_id}",
+        json={"name": "BJJ", "group_ids": [str(mine), str(theirs)]},
+        headers=headers,
+    )
+    unknown = await client.post(
+        "/class-types", json={"name": "New", "group_ids": [str(uuid.uuid4())]}, headers=headers
+    )
+
+    for response in (foreign, unknown):
+        assert response.status_code == 422
+        assert response.json() == {"detail": "invalid_group"}
+    # Nothing was half-written: the refused update left the groups as they were (none).
+    listed = await client.get("/class-types", headers=headers)
+    assert [c["group_ids"] for c in listed.json()] == [[]]
+
+
+@pytest.mark.parametrize("role", ["coach", "member"])
+async def test_only_owners_set_groups(client, two_tenants, db_session, role):
+    a = two_tenants.a
+    kids = await add_group(db_session, a, "Kids")
+
+    response = await client.post(
+        "/class-types",
+        json={"name": "BJJ", "group_ids": [str(kids)]},
+        headers=two_tenants.headers(a.users[role], a.id),
+    )
+
+    assert response.status_code == 403
+
+
+async def test_archiving_keeps_the_groups(client, two_tenants, db_session):
+    a = two_tenants.a
+    kids = await add_group(db_session, a, "Kids")
+    row_id = (await add_class_type(db_session, a, "BJJ")).id
+    headers = owner_headers(two_tenants, a)
+    await client.put(
+        f"/class-types/{row_id}", json={"name": "BJJ", "group_ids": [str(kids)]}, headers=headers
+    )
+
+    archived = await client.post(f"/class-types/{row_id}/archive", headers=headers)
+    restored = await client.post(f"/class-types/{row_id}/unarchive", headers=headers)
+
+    assert archived.json()["group_ids"] == [str(kids)]
+    assert restored.json()["group_ids"] == [str(kids)]
+
+
+async def test_a_class_type_cannot_be_linked_to_another_studios_group_in_the_database(
+    db_session, two_tenants
+):
+    theirs = await add_group(db_session, two_tenants.b, "Seniors")
+    row_id = (await add_class_type(db_session, two_tenants.a, "BJJ")).id
+    db_session.add(
+        ClassTypeGroup(tenant_id=two_tenants.a.id, class_type_id=row_id, group_id=theirs)
+    )
+
+    with pytest.raises(IntegrityError):
+        await db_session.flush()

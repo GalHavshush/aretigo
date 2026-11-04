@@ -132,6 +132,29 @@ class Group(Base):
     name: Mapped[str]
 
 
+class ClassTypeGroup(Base):
+    """One group a class type is for. A class type with no rows here is for everyone; "everyone" is
+    never stored. Both links are composite, so a class type and a group of one link share a studio."""
+
+    __tablename__ = "class_type_groups"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["tenant_id", "class_type_id"],
+            ["class_types.tenant_id", "class_types.id"],
+            name="fk_class_type_groups_class_type_same_tenant",
+        ),
+        ForeignKeyConstraint(
+            ["tenant_id", "group_id"],
+            ["groups.tenant_id", "groups.id"],
+            name="fk_class_type_groups_group_same_tenant",
+        ),
+    )
+
+    class_type_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    group_id: Mapped[uuid.UUID] = mapped_column(primary_key=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"))
+
+
 class Participant(Base):
     """A person as one studio knows them: the thing attendance, reports and notes attach to. A user
     is global (one account), a participant belongs to one studio, so someone in two studios has
