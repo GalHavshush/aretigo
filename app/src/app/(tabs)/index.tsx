@@ -212,7 +212,7 @@ export default function Schedule() {
               {pastCount > 0 && (
                 <Button
                   variant="link"
-                  title={showPast ? t("schedule.hideEarlier") : `${t.count("schedule.earlierDays", pastCount)} \u203a`}
+                  title={showPast ? t("schedule.hideEarlier") : t.count("schedule.earlierDays", pastCount)}
                   onPress={() => setShowPast(!showPast)}
                 />
               )}

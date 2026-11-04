@@ -8,6 +8,7 @@ import { useT } from "@/i18n/use-language";
 import type { TodayState } from "@/schedule/week";
 import { classColour, radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import { Chevron } from "@/components/chevron";
 
 // The block the schedule is about: a white card holding today's classes under a big "Today".
 export function TodayCard({ title, date, children }: { title: string; date: string; children: ReactNode }) {
@@ -70,9 +71,9 @@ export function TodayRow({ time, title, colour, state, groups = [], cancelled = 
           <Pill label={t("schedule.next")} />
         </View>
       ) : (
-        <Text variant="title" color="textMuted" style={styles.chevron}>
-          ›
-        </Text>
+        <View style={styles.chevron}>
+          <Chevron />
+        </View>
       )}
     </Pressable>
   );
@@ -82,12 +83,12 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.lg - 4, borderWidth: 1, overflow: "hidden" },
   head: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", paddingHorizontal: space.lg, paddingTop: space.lg, paddingBottom: space.md },
   title: { fontSize: 36, lineHeight: 36 },
-  row: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: space.md, paddingRight: space.lg, borderTopWidth: 1 },
+  row: { minHeight: 68, flexDirection: "row", alignItems: "center", gap: space.md, paddingEnd: space.lg, borderTopWidth: 1 },
   bar: { width: 4, alignSelf: "stretch" },
   done: { opacity: 0.6 },
   time: { minWidth: 64 },
   name: { flex: 1, gap: space.xs, paddingVertical: space.sm },
   struck: { textDecorationLine: "line-through" },
   tag: { alignSelf: "center" },
-  chevron: { paddingLeft: space.xs },
+  chevron: { paddingStart: space.xs },
 });

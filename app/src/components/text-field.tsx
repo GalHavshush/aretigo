@@ -2,6 +2,8 @@ import { useState } from "react";
 import { StyleSheet, TextInput, View, type TextInputProps } from "react-native";
 
 import { Text } from "@/components/text";
+import { useT } from "@/i18n/use-language";
+import { familyFor } from "@/theme/fonts";
 import { fontFamily, radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
@@ -9,6 +11,7 @@ type Props = TextInputProps & { label: string };
 
 export function TextField({ label, style, onFocus, onBlur, ...rest }: Props) {
   const { colors } = useTheme();
+  const { language } = useT();
   const [focused, setFocused] = useState(false);
 
   return (
@@ -32,6 +35,7 @@ export function TextField({ label, style, onFocus, onBlur, ...rest }: Props) {
             backgroundColor: colors.surface,
             borderColor: focused ? colors.primary : colors.border,
             color: colors.text,
+            fontFamily: familyFor(fontFamily.semibold, language),
           },
           style,
         ]}

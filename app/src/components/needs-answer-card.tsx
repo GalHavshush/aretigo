@@ -6,6 +6,7 @@ import { formatDay, formatTime, startOfDay } from "@/schedule/time";
 import type { ScheduledSession } from "@/schedule/use-schedule";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import { Chevron } from "@/components/chevron";
 
 type Props = {
   sessions: ScheduledSession[];
@@ -41,9 +42,7 @@ export function NeedsAnswerCard({ sessions, more, nameOf, timeZone, now, onOpen 
                   {`${formatDay(startOfDay(start, timeZone), now, timeZone, t)} · ${formatTime(start, timeZone, t.locale)}`}
                 </Text>
               </View>
-              <Text variant="title" color="textMuted">
-                ›
-              </Text>
+              <Chevron />
             </Pressable>
           );
         })}

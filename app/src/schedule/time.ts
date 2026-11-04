@@ -95,7 +95,9 @@ export function formatTime(instant: number, timeZone: string, locale: string): s
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).format(new Date(instant));
+  })
+    .format(new Date(instant))
+    .replace(/^(\d):/, "0$1:"); // Hebrew drops the leading zero ("7:00") even with 2-digit
 }
 
 /** "Today", "Tomorrow" or e.g. "Thu 30 Oct", for the day starting at `dayStart`. */

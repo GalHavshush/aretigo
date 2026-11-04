@@ -6,6 +6,7 @@ import {
   Figtree_800ExtraBold,
   useFonts,
 } from "@expo-google-fonts/figtree";
+import { Heebo_400Regular, Heebo_600SemiBold, Heebo_700Bold, Heebo_800ExtraBold } from "@expo-google-fonts/heebo";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
@@ -34,6 +35,10 @@ function Navigator() {
     Figtree_800ExtraBold,
     BarlowCondensed_600SemiBold,
     BarlowCondensed_700Bold,
+    Heebo_400Regular,
+    Heebo_600SemiBold,
+    Heebo_700Bold,
+    Heebo_800ExtraBold,
   });
   const ready =
     status !== "loading" && preferenceLoaded && languageLoaded && weekStartLoaded && (fontsLoaded || fontError !== null);

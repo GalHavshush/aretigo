@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/text";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import { Chevron } from "@/components/chevron";
 
 // A white hairline card holding rows, with a hairline between them.
 export function ClassList({ children }: { children: ReactNode }) {
@@ -51,16 +52,14 @@ export function DateRow({ day, weekday, title, line, tag, label, onPress }: Prop
         ) : null}
       </View>
       {tag}
-      <Text variant="title" color="textMuted">
-        ›
-      </Text>
+      <Chevron />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.lg - 4, borderWidth: 1, overflow: "hidden" },
-  sep: { height: 1, marginLeft: space.lg },
+  sep: { height: 1, marginStart: space.lg },
   row: { minHeight: 64, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md },
   date: { width: 40, alignItems: "center" },
   weekday: { textTransform: "uppercase" },

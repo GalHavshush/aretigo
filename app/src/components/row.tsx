@@ -6,6 +6,7 @@ import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
 import { classColour, radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import { Chevron } from "@/components/chevron";
 
 type Props = {
   time: string;
@@ -55,9 +56,7 @@ export function Row({ time, title, colour, cancelled = false, groups = [], onPre
           <Pill label={t("common.cancelled")} tone="ink" />
         </View>
       ) : (
-        <Text variant="title" color="textMuted">
-          ›
-        </Text>
+        <Chevron />
       )}
     </Pressable>
   );
@@ -69,7 +68,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: space.md,
-    paddingRight: space.lg,
+    paddingEnd: space.lg,
     borderRadius: radius.lg - 4,
     borderWidth: 1,
     overflow: "hidden",

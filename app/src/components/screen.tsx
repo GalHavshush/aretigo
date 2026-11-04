@@ -33,7 +33,7 @@ export function Hero({ children, logoSize }: { children: ReactNode; logoSize?: n
         <Logo
           mark
           size={logoSize}
-          style={{ position: "absolute", right: -logoSize * 0.14, bottom: -logoSize * 0.13 }}
+          style={{ position: "absolute", end: -logoSize * 0.14, bottom: -logoSize * 0.13 }}
         />
       ) : null}
       <View style={styles.content}>{children}</View>

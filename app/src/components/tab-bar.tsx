@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { Pressable, StyleSheet, View } from "react-native";
+import { I18nManager, Pressable, StyleSheet, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { useTheme } from "@/theme/use-theme";
@@ -14,9 +14,12 @@ const STROKE = 2;
 // The icons are drawn with plain views, so the bar needs no icon or SVG library.
 function Icon({ name, color }: { name: string; color: string }) {
   const line = { backgroundColor: color, position: "absolute" as const };
+  // The icons are drawn with absolute left/right offsets, which React Native mirrors in right-to-left; flip the
+  // whole icon back so a clock hand does not turn the other way round.
+  const iconStyle = I18nManager.isRTL ? [styles.icon, { transform: [{ scaleX: -1 }] }] : styles.icon;
   if (name === "home") {
     return (
-      <View style={styles.icon}>
+      <View style={iconStyle}>
         <View style={[styles.roof, { borderColor: color }]} />
         <View style={[styles.house, { borderColor: color }]} />
       </View>
@@ -24,7 +27,7 @@ function Icon({ name, color }: { name: string; color: string }) {
   }
   if (name === "index") {
     return (
-      <View style={styles.icon}>
+      <View style={iconStyle}>
         <View style={[styles.calendar, { borderColor: color }]} />
         <View style={[line, { left: 2, right: 2, top: 9, height: STROKE }]} />
         <View style={[line, { left: 7, top: 2, width: STROKE, height: 5 }]} />
@@ -34,7 +37,7 @@ function Icon({ name, color }: { name: string; color: string }) {
   }
   if (name === "reports") {
     return (
-      <View style={styles.icon}>
+      <View style={iconStyle}>
         <View style={[styles.page, { borderColor: color }]} />
         <View style={[line, { left: 8, right: 8, top: 8, height: STROKE }]} />
         <View style={[line, { left: 8, right: 8, top: 13, height: STROKE }]} />
@@ -43,7 +46,7 @@ function Icon({ name, color }: { name: string; color: string }) {
   }
   if (name === "timeline") {
     return (
-      <View style={styles.icon}>
+      <View style={iconStyle}>
         <View style={[styles.clock, { borderColor: color }]} />
         <View style={[line, { left: 11, top: 6, width: STROKE, height: 7 }]} />
         <View style={[line, { left: 11, top: 11, width: 6, height: STROKE }]} />
@@ -52,7 +55,7 @@ function Icon({ name, color }: { name: string; color: string }) {
   }
   // settings: two sliders
   return (
-    <View style={styles.icon}>
+    <View style={iconStyle}>
       <View style={[line, { left: 2, right: 2, top: 6, height: STROKE }]} />
       <View style={[styles.knob, { borderColor: color, backgroundColor: "transparent", left: 13, top: 3 }]} />
       <View style={[line, { left: 2, right: 2, top: 16, height: STROKE }]} />

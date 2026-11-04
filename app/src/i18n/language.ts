@@ -1,6 +1,6 @@
 import * as SecureStore from "expo-secure-store";
 
-import { LANGUAGES, type Language } from "./translate";
+import { LANGUAGES, isRtl, type Language } from "./translate";
 
 // The phone's language, or one picked here.
 export type LanguageChoice = "system" | Language;
@@ -15,6 +15,10 @@ export function resolveLanguage(choice: LanguageChoice, phoneLanguages: (string 
   if (choice !== "system") return choice;
   return LANGUAGES.find((l) => phoneLanguages.includes(l.value))?.value ?? "en";
 }
+
+/** Whether picking `choice` changes the layout direction, so the app has to restart to show it. */
+export const needsRestart = (choice: LanguageChoice, phoneLanguages: (string | null)[], currentlyRtl: boolean): boolean =>
+  isRtl(resolveLanguage(choice, phoneLanguages)) !== currentlyRtl;
 
 // A choice about this phone, not about the account, so sign-out leaves it alone.
 const KEY = "app.language";

@@ -1,4 +1,4 @@
-import { parseChoice, resolveLanguage } from "./language";
+import { needsRestart, parseChoice, resolveLanguage } from "./language";
 
 jest.mock("expo-secure-store", () => ({}));
 
@@ -21,4 +21,18 @@ test("System follows the first phone language the app has, else English", () => 
   expect(resolveLanguage("system", ["fr", "en"])).toBe("en");
   expect(resolveLanguage("system", ["fr"])).toBe("en");
   expect(resolveLanguage("system", [null])).toBe("en");
+});
+
+test("Hebrew can be picked, or followed from the phone", () => {
+  expect(parseChoice("he")).toBe("he");
+  expect(resolveLanguage("he", ["en"])).toBe("he");
+  expect(resolveLanguage("system", ["fr", "he"])).toBe("he");
+});
+
+test("only a change of direction needs a restart", () => {
+  expect(needsRestart("he", [], false)).toBe(true); // English layout, switching to Hebrew
+  expect(needsRestart("en", [], true)).toBe(true); // and back
+  expect(needsRestart("en", [], false)).toBe(false);
+  expect(needsRestart("he", [], true)).toBe(false);
+  expect(needsRestart("system", ["he"], false)).toBe(true);
 });

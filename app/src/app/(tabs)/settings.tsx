@@ -1,7 +1,7 @@
 import { getLocales } from "expo-localization";
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Switch, View } from "react-native";
+import { Alert, I18nManager, ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { roleLabel } from "@/auth/role";
@@ -16,6 +16,7 @@ import { Segmented } from "@/components/segmented";
 import { StudioMark } from "@/components/studio-badge";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { Text } from "@/components/text";
+import { needsRestart } from "@/i18n/language";
 import { LANGUAGES } from "@/i18n/translate";
 import { useLanguage } from "@/i18n/use-language";
 import { useGroups } from "@/schedule/use-groups";
@@ -38,6 +39,17 @@ export default function Settings() {
   const { mondayStart, setMondayStart } = useWeekStart();
   const [deleting, setDeleting] = useState(false);
   const [picking, setPicking] = useState(false);
+
+  // A language with the other reading direction needs the app to restart (the layout direction is only read at
+  // start), so ask first; the choice is saved and the restart happens when the person agrees.
+  function pickLanguage(value: typeof choice) {
+    const phone = getLocales().map((l) => l.languageCode);
+    if (!needsRestart(value, phone, I18nManager.isRTL)) return setChoice(value);
+    Alert.alert(t("language.restartTitle"), t("language.restartBody"), [
+      { text: t("common.cancel"), style: "cancel" },
+      { text: t("language.restartConfirm"), onPress: () => setChoice(value) },
+    ]);
+  }
   // only offered to people who belong to more than one studio
   const canSwitch = (user?.memberships.length ?? 0) > 1;
 
@@ -123,7 +135,7 @@ export default function Settings() {
             ...LANGUAGES.map((l) => ({ value: l.value as string, label: l.name })),
           ]}
           selected={choice}
-          onPick={(value) => setChoice(value as typeof choice)}
+          onPick={(value) => pickLanguage(value as typeof choice)}
           onClose={() => setPicking(false)}
         />
       )}
