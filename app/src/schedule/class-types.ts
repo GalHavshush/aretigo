@@ -3,7 +3,7 @@ import type { components } from "@/api/schema";
 import type { Translator } from "@/i18n/translate";
 import type { ClassColour } from "@/theme/tokens";
 
-import type { Group } from "./groups";
+import { groupLabels, type Group } from "./groups";
 
 export type ClassType = components["schemas"]["ClassTypeOut"];
 export type Mode = "rsvp" | "booking";
@@ -39,12 +39,7 @@ export function typeRows(
   });
 }
 
-/** "Kids, Teens" for the groups a class type is for, in the order given; empty for Everyone (no groups). A group that is gone is skipped. */
-export const groupNames = (groups: Group[], ids: string[]) =>
-  ids
-    .map((id) => groups.find((g) => g.id === id)?.name)
-    .filter(Boolean)
-    .join(", ");
+const groupNames = (groups: Group[], ids: string[]) => groupLabels(groups, ids).join(", ");
 
 /** Tapping a group chip adds or removes it; the "Everyone" chip is the empty list. */
 export const toggleGroup = (ids: string[], id: string) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]);

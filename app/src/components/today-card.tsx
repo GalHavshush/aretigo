@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import { GroupPills } from "@/components/group-pills";
 import { Pill } from "@/components/pill";
 import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
@@ -33,12 +34,13 @@ type RowProps = {
   // "done" classes are faded, the "next" one gets a tag; undefined for a
   // cancelled class
   state?: TodayState;
+  groups?: string[]; // the groups the class is for; none (or left out) = Everyone, nothing shown
   cancelled?: boolean;
   onPress: () => void;
 };
 
 // One of today's classes: a bigger row than another day's, so the day reads as the main thing.
-export function TodayRow({ time, title, colour, state, cancelled = false, onPress }: RowProps) {
+export function TodayRow({ time, title, colour, state, groups = [], cancelled = false, onPress }: RowProps) {
   const { colors, scheme } = useTheme();
   const t = useT();
   const next = state === "next";
@@ -53,9 +55,12 @@ export function TodayRow({ time, title, colour, state, cancelled = false, onPres
       <Text variant="time" color={cancelled ? "textMuted" : "text"} style={[styles.time, cancelled && styles.struck]}>
         {time}
       </Text>
-      <Text variant="title" color={cancelled ? "textMuted" : "text"} style={[styles.name, cancelled && styles.struck]} numberOfLines={2}>
-        {title}
-      </Text>
+      <View style={styles.name}>
+        <Text variant="title" color={cancelled ? "textMuted" : "text"} style={cancelled && styles.struck} numberOfLines={2}>
+          {title}
+        </Text>
+        <GroupPills names={groups} />
+      </View>
       {cancelled ? (
         <View style={styles.tag}>
           <Pill label={t("common.cancelled")} tone="ink" />
@@ -81,7 +86,7 @@ const styles = StyleSheet.create({
   bar: { width: 4, alignSelf: "stretch" },
   done: { opacity: 0.6 },
   time: { minWidth: 64 },
-  name: { flex: 1 },
+  name: { flex: 1, gap: space.xs, paddingVertical: space.sm },
   struck: { textDecorationLine: "line-through" },
   tag: { alignSelf: "center" },
   chevron: { paddingLeft: space.xs },

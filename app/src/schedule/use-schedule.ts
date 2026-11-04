@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 
+import { groupLabels } from "./groups";
+
 import { addDays, startOfWeek, type FirstDay } from "./time";
 
 export type ScheduledSession = components["schemas"]["SessionListItem"];
@@ -15,13 +17,14 @@ type State = {
   sessions: ScheduledSession[]; // the shown week, earliest first
   classTypeNames: Record<string, string>;
   classTypeColours: Record<string, string>;
+  classTypeGroups: Record<string, string[]>; // the names of the groups each class type is for; none = Everyone
   offset: number; // the shown week, in weeks from the one we are in: -1 last week, 0 this week, 1 next week
   busy: "refresh" | "week" | null;
   error: boolean; // the last load failed (the screen keeps whatever it already has)
 };
 
 function empty(): State {
-  return { status: "loading", sessions: [], classTypeNames: {}, classTypeColours: {}, offset: 0, busy: null, error: false };
+  return { status: "loading", sessions: [], classTypeNames: {}, classTypeColours: {}, classTypeGroups: {}, offset: 0, busy: null, error: false };
 }
 
 /** The studio's week `offset` weeks from the one we are in, as the instants [from, to). */
@@ -42,15 +45,23 @@ async function fetchSessions(from: number, to: number): Promise<ScheduledSession
 }
 
 // Archived class types too: an old session may belong to one that has since been archived.
-async function fetchClassTypes(): Promise<{ names: Record<string, string>; colours: Record<string, string> } | null> {
+async function fetchClassTypes(): Promise<{
+  names: Record<string, string>;
+  colours: Record<string, string>;
+  groups: Record<string, string[]>;
+} | null> {
   try {
-    const { data } = await api.GET("/class-types", {
-      params: { query: { include_archived: true } },
-    });
+    // The group names are a nicety: if they do not load, the rows just show no tags.
+    const [types, groups] = await Promise.all([
+      api.GET("/class-types", { params: { query: { include_archived: true } } }),
+      api.GET("/groups").catch(() => ({ data: undefined })),
+    ]);
+    const data = types.data;
     return data
       ? {
           names: Object.fromEntries(data.map((c) => [c.id, c.name])),
           colours: Object.fromEntries(data.map((c) => [c.id, c.colour])),
+          groups: Object.fromEntries(data.map((c) => [c.id, groupLabels(groups.data ?? [], c.group_ids)])),
         }
       : null;
   } catch {
@@ -86,6 +97,7 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
             sessions,
             classTypeNames: types.names,
             classTypeColours: types.colours,
+            classTypeGroups: types.groups,
             offset: 0,
             busy: null,
             error: false,
@@ -120,7 +132,13 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
     const [from, to] = weekWindow(latest.current.offset, timezone, firstDay);
     const [sessions, types] = await Promise.all([fetchSessions(from, to), fetchClassTypes()]);
     if (sessions && types)
-      setState((s) => ({ ...s, sessions, classTypeNames: types.names, classTypeColours: types.colours }));
+      setState((s) => ({
+        ...s,
+        sessions,
+        classTypeNames: types.names,
+        classTypeColours: types.colours,
+        classTypeGroups: types.groups,
+      }));
   }, [timezone, firstDay]);
   useFocusEffect(
     useCallback(() => {

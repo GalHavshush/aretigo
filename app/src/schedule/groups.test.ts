@@ -1,6 +1,6 @@
 import { makeTranslator } from "@/i18n/translate";
 
-import { canSave, groupMessage, groupOutcome, type Group } from "./groups";
+import { canSave, groupLabels, groupMessage, groupOutcome, type Group } from "./groups";
 
 const t = makeTranslator("en");
 const kids: Group = { id: "1", name: "Kids" };
@@ -25,4 +25,13 @@ test("each answer of the server becomes an outcome and a message", () => {
   expect(groupMessage(t, "nameTaken")).toMatch(/already/);
   expect(groupMessage(t, "lastGroup")).toMatch(/last/);
   expect(groupMessage(t, "inUse")).toMatch(/move/i);
+});
+
+test("a class type's group labels follow its order, nothing means Everyone, a gone group is skipped", () => {
+  const teens: Group = { id: "2", name: "Teens" };
+  expect(groupLabels([kids, teens], [])).toEqual([]);
+  expect(groupLabels([kids, teens], ["2"])).toEqual(["Teens"]);
+  expect(groupLabels([kids, teens], ["2", "1"])).toEqual(["Teens", "Kids"]);
+  expect(groupLabels([kids], ["1", "gone"])).toEqual(["Kids"]);
+  expect(groupLabels([], ["1"])).toEqual([]);
 });
