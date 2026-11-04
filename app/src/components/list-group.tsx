@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/text";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import { Chevron } from "@/components/chevron";
 
 // A small heading and a white card of rows with hairlines between them: the Settings look.
 export function ListGroup({ title, children }: { title?: string; children: ReactNode }) {
@@ -55,9 +56,7 @@ export function ListRow({ label, value, note, muted, onPress, right, danger, pla
       {value !== undefined && <Text color="textMuted">{value}</Text>}
       {right && <View style={styles.right}>{right}</View>}
       {onPress && !plain && right === undefined && (
-        <Text variant="title" color="textMuted">
-          ›
-        </Text>
+        <Chevron />
       )}
     </>
   );

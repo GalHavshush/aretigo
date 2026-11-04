@@ -5,6 +5,7 @@ import { useT } from "@/i18n/use-language";
 import { initials, noteLabel, type NoteDraft } from "@/schedule/report";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import { Chevron } from "@/components/chevron";
 
 type Props = { name: string; note: NoteDraft; onPress: () => void };
 
@@ -33,9 +34,7 @@ export function AttendeeRow({ name, note, onPress }: Props) {
       <Text variant="caption" color={label === "none" ? "textMuted" : "text"}>
         {tag}
       </Text>
-      <Text variant="title" color="textMuted">
-        ›
-      </Text>
+      <Chevron />
     </Pressable>
   );
 }

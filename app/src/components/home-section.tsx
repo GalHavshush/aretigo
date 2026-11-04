@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { space } from "@/theme/tokens";
+import { Chevron } from "@/components/chevron";
 
 type Props = {
   title: string;
@@ -31,9 +32,7 @@ export function HomeSection({ title, aside, children }: Props) {
         </Pressable>
         {aside}
         <Pressable accessibilityRole="button" accessibilityLabel={title} accessibilityState={{ expanded: open }} onPress={toggle} style={styles.chevron}>
-          <Text variant="title" color="textMuted" style={{ transform: [{ rotate: open ? "90deg" : "0deg" }] }}>
-            ›
-          </Text>
+          <Chevron direction={open ? "down" : "forward"} />
         </Pressable>
       </View>
       {open && children}

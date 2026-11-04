@@ -1,16 +1,24 @@
 import { en, type Key } from "./en";
+import { he } from "./he";
 
 // One dictionary per language. A language may leave keys out; English fills the gaps.
 export type Dictionary = Partial<Record<Key, string>>;
 
-export const DICTIONARIES = { en } satisfies Record<string, Dictionary>;
+export const DICTIONARIES = { en, he } satisfies Record<string, Dictionary>;
 export type Language = keyof typeof DICTIONARIES;
 
 // What `Intl` is told for dates and plural rules ("en-GB" keeps the 24-hour clock and "Thu 30 Oct").
-const LOCALES: Record<Language, string> = { en: "en-GB" };
+const LOCALES: Record<Language, string> = { en: "en-GB", he: "he-IL" };
+
+// Written right to left. The layout direction follows the language (`direction.ts`).
+const RTL_LANGUAGES: Language[] = ["he"];
+export const isRtl = (language: Language) => RTL_LANGUAGES.includes(language);
 
 // A language is always named in itself, so it stays readable to someone who picked the wrong one.
-export const LANGUAGES: { value: Language; name: string }[] = [{ value: "en", name: "English" }];
+export const LANGUAGES: { value: Language; name: string }[] = [
+  { value: "en", name: "English" },
+  { value: "he", name: "עברית" },
+];
 
 type Params = Record<string, string | number>;
 type PluralBase<K> = K extends `${infer B}.other` ? B : never;

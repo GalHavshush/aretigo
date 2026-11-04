@@ -1,8 +1,9 @@
 import { getLocales } from "expo-localization";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
+import { matchDirection } from "./direction";
 import { loadChoice, resolveLanguage, saveChoice, type LanguageChoice } from "./language";
-import { makeTranslator, type Translator } from "./translate";
+import { isRtl, makeTranslator, type Translator } from "./translate";
 
 type Value = {
   choice: LanguageChoice;
@@ -29,10 +30,13 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
     void saveChoice(c);
   }, []);
 
-  const value = useMemo(() => {
-    const language = resolveLanguage(choice, getLocales().map((l) => l.languageCode));
-    return { choice, t: makeTranslator(language), loaded, setChoice };
-  }, [choice, loaded, setChoice]);
+  const language = resolveLanguage(choice, getLocales().map((l) => l.languageCode));
+  // Once the saved choice is known, make the layout direction match it (a restart when it does not).
+  useEffect(() => {
+    if (loaded) void matchDirection(isRtl(language));
+  }, [loaded, language]);
+
+  const value = useMemo(() => ({ choice, t: makeTranslator(language), loaded, setChoice }), [choice, language, loaded, setChoice]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

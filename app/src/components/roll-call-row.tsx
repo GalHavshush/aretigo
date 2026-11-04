@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/text";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import { Chevron } from "@/components/chevron";
 
 type Props = {
   name: string;
@@ -33,9 +34,7 @@ export function RollCallRow({ name, sub, checked, label, onPress }: Props) {
         ) : null}
       </View>
       {checked === null ? (
-        <Text variant="title" color="textMuted">
-          ›
-        </Text>
+        <Chevron />
       ) : (
         <View style={[styles.tick, checked ? { backgroundColor: colors.text, borderColor: colors.text } : { borderColor: colors.border }]}>
           {checked && <Text variant="label" color="background">✓</Text>}

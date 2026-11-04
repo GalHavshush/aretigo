@@ -161,3 +161,7 @@ test("zonedInstant is right on the days the clocks change", () => {
   const ny = startOfDay(Date.parse("2026-11-01T17:00:00Z"), "America/New_York");
   expect(new Date(zonedInstant(ny, 9, 0, "America/New_York")).toISOString()).toBe("2026-11-01T14:00:00.000Z");
 });
+
+test("the hour keeps its leading zero in Hebrew too", () => {
+  expect(formatTime(Date.UTC(2026, 10, 5, 5, 0), JERUSALEM, "he-IL")).toBe("07:00");
+});

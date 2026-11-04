@@ -12,6 +12,7 @@ import type { Key } from "@/i18n/en";
 import { useT } from "@/i18n/use-language";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import { Chevron } from "@/components/chevron";
 
 const MESSAGES: Record<Exclude<SelectResult, "ok">, Key> = {
   unreachable: "common.cantReach",
@@ -65,9 +66,7 @@ export default function SelectStudio() {
               <Text variant="title">{m.tenant.name}</Text>
               <Pill label={roleLabel(t, m.role)} />
             </View>
-            <Text variant="title" color="textMuted">
-              ›
-            </Text>
+            <Chevron />
           </Pressable>
         ))}
         {error && (

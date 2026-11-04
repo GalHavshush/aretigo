@@ -14,6 +14,7 @@ import { useSeries } from "@/schedule/use-series";
 import { useWeekStart } from "@/schedule/use-week-start";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
+import { Chevron } from "@/components/chevron";
 
 // The owner's list of weekly classes: what repeats, when, and who teaches it.
 export default function WeeklyClassesScreen() {
@@ -62,9 +63,7 @@ export default function WeeklyClassesScreen() {
                     <Text variant="title">{row.title}</Text>
                     <Text color="textMuted">{row.note}</Text>
                   </View>
-                  <Text variant="title" color="textMuted">
-                    ›
-                  </Text>
+                  <Chevron />
                 </Pressable>
               ))}
             </View>
