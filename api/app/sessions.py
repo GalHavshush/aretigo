@@ -34,6 +34,7 @@ from app.models import (
     User,
 )
 from app.text import NoNul
+from app.visibility import only_what_a_member_may_see
 
 router = APIRouter(prefix="/sessions", tags=["sessions"])
 
@@ -253,7 +254,9 @@ async def list_sessions(
     to: AwareDatetime,
 ) -> list[SessionListItem]:
     """The studio's sessions that start in `[from, to)`, earliest first, each with the caller's own
-    plan (`my_rsvp`, null when unanswered). Any member.
+    plan (`my_rsvp`, null when unanswered). Any member; a member only gets the classes made for
+    them (`visibility.py`): classes for everyone, for their group, or ones they already have a plan
+    or attendance for. Coaches and owners get every class.
 
     Both times need an offset. `from` is included and `to` is not, so back-to-back ranges neither
     overlap nor miss a session. Invalid ranges get `422 invalid_range` (`to` not after `from`) or
@@ -262,7 +265,7 @@ async def list_sessions(
     check_range(from_, to)
     # The caller's own answer, through their participant in this studio (never an id from the
     # client), outer-joined so a class they have not answered still appears, with null.
-    rows = await session.execute(
+    query = (
         select(ClassSession, Rsvp.status)
         .outerjoin(
             Rsvp,
@@ -281,6 +284,7 @@ async def list_sessions(
         )
         .order_by(ClassSession.starts_at, ClassSession.id)  # id: a stable order for equal times
     )
+    rows = await session.execute(only_what_a_member_may_see(query, ctx))
     return [
         SessionListItem(**SessionOut.model_validate(row).model_dump(), my_rsvp=mine)
         for row, mine in rows
@@ -298,27 +302,27 @@ async def get_session_by_id(
     The coach's name is visible to every member; their email never is. `my_rsvp` is the caller's
     own plan (`going`, `not_going`, `maybe`, `waitlist`) or null; `my_attended` is whether they
     themselves said they came (true, false, or null when not recorded), a separate fact from the
-    plan, and never anyone else's. A session of another studio gets
-    the same `404 session_not_found` as one that does not exist, so ids cannot be probed.
+    plan, and never anyone else's. A session of another studio, and for a member one that is not
+    made for them (see `list_sessions`), gets the same `404 session_not_found` as one that does
+    not exist, so ids cannot be probed.
     """
-    found = (
-        await session.execute(
-            select(
-                ClassSession,
-                ClassType.name,
-                ClassType.description,
-                ClassType.attendance_mode,
-                User.name,
-            )
-            .join(
-                ClassType,
-                (ClassType.id == ClassSession.class_type_id)
-                & (ClassType.tenant_id == ClassSession.tenant_id),
-            )
-            .join(User, User.id == ClassSession.coach_id)
-            .where(ClassSession.id == session_id, ClassSession.tenant_id == ctx.tenant_id)
+    query = (
+        select(
+            ClassSession,
+            ClassType.name,
+            ClassType.description,
+            ClassType.attendance_mode,
+            User.name,
         )
-    ).first()
+        .join(
+            ClassType,
+            (ClassType.id == ClassSession.class_type_id)
+            & (ClassType.tenant_id == ClassSession.tenant_id),
+        )
+        .join(User, User.id == ClassSession.coach_id)
+        .where(ClassSession.id == session_id, ClassSession.tenant_id == ctx.tenant_id)
+    )
+    found = (await session.execute(only_what_a_member_may_see(query, ctx))).first()
     if found is None:
         raise HTTPException(status_code=404, detail="session_not_found")
     row, class_type_name, class_type_description, attendance_mode, coach_name = found

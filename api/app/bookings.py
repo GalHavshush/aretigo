@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.deps import TenantContext, TenantCtx, require_role, studio_has_module
 from app.models import ClassSession, ClassType, Participant, Rsvp
+from app.visibility import only_what_a_member_may_see
 
 router = APIRouter(prefix="/sessions", tags=["bookings"])
 
@@ -160,7 +161,9 @@ async def rsvp_to_session(
     An upsert: the first call creates the RSVP and later calls change it, so repeating a request is
     fine. It is only an intention; attendance after the class is a separate step. The RSVP belongs
     to the caller's participant in this studio, never to one named by the client. A session of
-    another studio gets `404 session_not_found`; a cancelled one gets `409 session_cancelled`.
+    another studio gets `404 session_not_found`, and so does, for a member, a class that is not
+    made for them and that they have no plan for yet (`visibility.py`); a cancelled one gets
+    `409 session_cancelled`.
 
     In a booking-mode class (module on) a `going` takes one of `capacity` seats. When all are taken
     the answer is still 200 but the status is `waitlist`: the person waits in line, and the earliest
@@ -168,14 +171,13 @@ async def rsvp_to_session(
     a seat (and take you off the waitlist), and repeating `going` keeps your seat or your place.
     """
     # Locks the session row: if someone else is booking this session, wait here for them to finish.
-    found = (
-        await session.execute(
-            select(ClassSession.status, ClassSession.capacity, ClassType.attendance_mode)
-            .join(ClassType, ClassType.id == ClassSession.class_type_id)
-            .where(ClassSession.id == session_id, ClassSession.tenant_id == ctx.tenant_id)
-            .with_for_update(of=ClassSession, key_share=True)
-        )
-    ).first()
+    query = (
+        select(ClassSession.status, ClassSession.capacity, ClassType.attendance_mode)
+        .join(ClassType, ClassType.id == ClassSession.class_type_id)
+        .where(ClassSession.id == session_id, ClassSession.tenant_id == ctx.tenant_id)
+        .with_for_update(of=ClassSession, key_share=True)
+    )
+    found = (await session.execute(only_what_a_member_may_see(query, ctx))).first()
     if found is None:
         raise HTTPException(status_code=404, detail="session_not_found")
     if found.status == "cancelled":

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.deps import TenantContext, TenantCtx, is_staff, require_role
 from app.models import ClassSession, Participant, Rsvp
+from app.visibility import only_what_a_member_may_see
 
 router = APIRouter(prefix="/sessions", tags=["attendance"])
 
@@ -56,18 +57,16 @@ async def record_attendance(
     member can record it until 24 hours after the session ends (`409 checkin_closed` after that);
     coaches and owners have no end. Not on a cancelled session (`409 session_cancelled`). Sending it again
     changes the answer and refreshes `confirmed_at`. A session of another studio gets
-    `404 session_not_found`.
+    `404 session_not_found`, and so does, for a member, a class not made for them that they have no
+    plan or attendance for (`visibility.py`).
     """
-    found = (
-        await session.execute(
-            select(
-                ClassSession.status,
-                ClassSession.coach_id,
-                ClassSession.starts_at,
-                ClassSession.ends_at,
-            ).where(ClassSession.id == session_id, ClassSession.tenant_id == ctx.tenant_id)
-        )
-    ).first()
+    query = select(
+        ClassSession.status,
+        ClassSession.coach_id,
+        ClassSession.starts_at,
+        ClassSession.ends_at,
+    ).where(ClassSession.id == session_id, ClassSession.tenant_id == ctx.tenant_id)
+    found = (await session.execute(only_what_a_member_may_see(query, ctx))).first()
     if found is None:
         raise HTTPException(status_code=404, detail="session_not_found")
 
