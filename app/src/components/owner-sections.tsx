@@ -70,7 +70,7 @@ export function OwnerSections({ schedule, now, refreshTick }: Props) {
             key={s.id}
             time={timeOf(s)}
             title={nameOf(s)}
-            day={[coachName(s.coach_id), goingLine(s)].filter(Boolean).join(" · ")}
+            day={t.join([coachName(s.coach_id), goingLine(s)])}
             label={t("coach.rowLabel", { title: nameOf(s), time: timeOf(s) })}
             onPress={() => open(s.id)}
           />
@@ -136,13 +136,11 @@ export function OwnerSections({ schedule, now, refreshTick }: Props) {
       <HomeSection title={t("owner.coaches")}>
         {coaches.length === 0 && <Text color="textMuted">{t("owner.noCoaches")}</Text>}
         {coaches.map((c) => (
-          <Tile key={c.coachId} label={coachName(c.coachId) || t("owner.coachFallback")} value={[
+          <Tile key={c.coachId} label={coachName(c.coachId) || t("owner.coachFallback")} value={t.join([
               t.count("owner.classCount", c.classes),
               t("coach.goingOnly", { going: c.going }),
               byCoach.get(c.coachId)?.rate != null && t("owner.coachAttendance", { rate: byCoach.get(c.coachId)!.rate!, didntShow: byCoach.get(c.coachId)!.didntShow }),
-            ]
-              .filter(Boolean)
-              .join(" · ")}
+            ])}
           />
         ))}
       </HomeSection>

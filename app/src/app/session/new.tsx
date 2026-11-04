@@ -170,7 +170,7 @@ export default function NewSessionScreen() {
                     from: dateLabel(series.first_date, t.locale),
                     until: until ? dateLabel(until, t.locale) : "",
                   })
-                : `${formatRange(start, end, zone, t.locale)}${chosen ? ` · ${chosen.name}` : ""}`}
+                : t.join([formatRange(start, end, zone, t.locale), chosen?.name])}
             </Text>
             {weekly && endsEarly && <Text color="danger">{t("newSeries.untilBeforeStart")}</Text>}
             {message && (

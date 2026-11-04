@@ -14,5 +14,5 @@ export function Text({ variant = "body", color = "text", style, ...rest }: Props
   // the two variants that are only digits keep the condensed face in Hebrew
   const family = familyFor(look.fontFamily, language, variant === "time" || variant === "figure");
   const lineHeight = lineHeightFor(look.fontSize, look.lineHeight, language);
-  return <RNText {...rest} style={[look, { color: colors[color], fontFamily: family, lineHeight }, style]} />;
+  return <RNText {...rest} style={[look, { color: colors[color], fontFamily: family, lineHeight, writingDirection: "auto" }, style]} />;
 }

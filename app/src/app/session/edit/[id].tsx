@@ -85,7 +85,7 @@ function Form({ session, edit }: { session: SessionDetail; edit: ReturnType<type
     <PageHeader
       title={t("editSession.title")}
       backLabel={t("editSession.back")}
-      subtitle={`${session.class_type_name} · ${formatDay(startOfDay(Date.parse(session.starts_at), zone), now, zone, t)}`}
+      subtitle={t.join([session.class_type_name, formatDay(startOfDay(Date.parse(session.starts_at), zone), now, zone, t)])}
     />
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <ScrollView

@@ -65,7 +65,7 @@ export function seriesGroups(
           id: s.id,
           time: clock(s.start_time),
           title: types.find((type) => type.id === s.class_type_id)?.name ?? t("series.unknownType"),
-          note: `${staff.find((person) => person.id === s.coach_id)?.name ?? t("series.formerCoach")} · ${statusLabel(t, s, today)}`,
+          note: t.join([staff.find((person) => person.id === s.coach_id)?.name ?? t("series.formerCoach"), statusLabel(t, s, today)]),
         })),
     }))
     .filter((group) => group.rows.length > 0);
