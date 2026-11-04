@@ -63,12 +63,22 @@ class MemberTimelineItem(TimelineItem):
     notes: list[TimelineNote]
 
 
+class TimelinePerson(BaseModel):
+    """Whose timeline it is: enough for the screen's header and to change their group."""
+
+    id: uuid.UUID
+    name: str
+    group_id: uuid.UUID
+
+
 class StaffTimeline(BaseModel):
+    person: TimelinePerson
     items: list[StaffTimelineItem]
     next_cursor: str | None
 
 
 class MemberTimeline(BaseModel):
+    person: TimelinePerson
     items: list[MemberTimelineItem]
     next_cursor: str | None
 
@@ -102,6 +112,9 @@ async def timeline(
     """The classes a participant is connected to, newest first (upcoming ones first), a page at a
     time: pass the previous response's `next_cursor` to continue (`null` = the last page).
 
+    Both answers start with `person` (id, name and group of whose timeline it is), so a screen can
+    show the group and an owner can change it (`PUT /participants/{id}/group`).
+
     - **Coach or owner:** any participant of the studio. A class appears when the participant has
       an RSVP or attendance row for it, or a note. Every note is shown with its author (id and name)
       and whether it is shared, and so is the summary of any class that has a report.
@@ -116,13 +129,15 @@ async def timeline(
     as on page 1. A malformed `cursor` is `422 invalid_cursor`.
     """
     staff = is_staff(ctx)
-    known = select(Participant.id).where(
+    known = select(Participant.id, Participant.name, Participant.group_id).where(
         Participant.id == participant_id, Participant.tenant_id == ctx.tenant_id
     )
     if not staff:
         known = known.where(Participant.user_id == ctx.user.id)  # only their own timeline
-    if await session.scalar(known) is None:
+    found = (await session.execute(known)).one_or_none()
+    if found is None:
         raise HTTPException(status_code=404, detail="participant_not_found")
+    person = TimelinePerson(id=found.id, name=found.name, group_id=found.group_id)
 
     # Which notes may this caller see? A member: only the shared ones.
     note_filter = [
@@ -198,6 +213,7 @@ async def timeline(
     next_cursor = encode_cursor(rows[-1].starts_at, rows[-1].id) if has_more else None
     if staff:
         return StaffTimeline(
+            person=person,
             items=[
                 StaffTimelineItem(
                     **entry(row),
@@ -218,6 +234,7 @@ async def timeline(
             next_cursor=next_cursor,
         )
     return MemberTimeline(
+        person=person,
         items=[
             MemberTimelineItem(
                 **entry(row),

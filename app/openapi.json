@@ -498,9 +498,13 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "person": {
+            "$ref": "#/components/schemas/TimelinePerson"
           }
         },
         "required": [
+          "person",
           "items",
           "next_cursor"
         ],
@@ -1990,9 +1994,13 @@
               }
             ],
             "title": "Next Cursor"
+          },
+          "person": {
+            "$ref": "#/components/schemas/TimelinePerson"
           }
         },
         "required": [
+          "person",
           "items",
           "next_cursor"
         ],
@@ -2198,6 +2206,32 @@
           "created_at"
         ],
         "title": "TimelineNote",
+        "type": "object"
+      },
+      "TimelinePerson": {
+        "description": "Whose timeline it is: enough for the screen's header and to change their group.",
+        "properties": {
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "group_id"
+        ],
+        "title": "TimelinePerson",
         "type": "object"
       },
       "TokenResponse": {
@@ -3390,7 +3424,7 @@
     },
     "/participants/{participant_id}/timeline": {
       "get": {
-        "description": "The classes a participant is connected to, newest first (upcoming ones first), a page at a\ntime: pass the previous response's `next_cursor` to continue (`null` = the last page).\n\n- **Coach or owner:** any participant of the studio. A class appears when the participant has\n  an RSVP or attendance row for it, or a note. Every note is shown with its author (id and name)\n  and whether it is shared, and so is the summary of any class that has a report.\n- **Member:** only their own participant, otherwise `404 participant_not_found` (the same as\n  for an id that does not exist). A class appears only through their own RSVP or attendance\n  row, or a note shared with them, so a class with nothing but a private note never shows up\n  (even an empty entry would reveal that such a note exists). Only shared notes are shown, and\n  the summary only for classes they attended (`member_visible_summaries`).\n\nThe page is found by position (`starts_at`, `id`) and not by counting rows (`OFFSET`), so it\nstays correct when new classes appear while someone scrolls, and it costs the same on page 50\nas on page 1. A malformed `cursor` is `422 invalid_cursor`.",
+        "description": "The classes a participant is connected to, newest first (upcoming ones first), a page at a\ntime: pass the previous response's `next_cursor` to continue (`null` = the last page).\n\nBoth answers start with `person` (id, name and group of whose timeline it is), so a screen can\nshow the group and an owner can change it (`PUT /participants/{id}/group`).\n\n- **Coach or owner:** any participant of the studio. A class appears when the participant has\n  an RSVP or attendance row for it, or a note. Every note is shown with its author (id and name)\n  and whether it is shared, and so is the summary of any class that has a report.\n- **Member:** only their own participant, otherwise `404 participant_not_found` (the same as\n  for an id that does not exist). A class appears only through their own RSVP or attendance\n  row, or a note shared with them, so a class with nothing but a private note never shows up\n  (even an empty entry would reveal that such a note exists). Only shared notes are shown, and\n  the summary only for classes they attended (`member_visible_summaries`).\n\nThe page is found by position (`starts_at`, `id`) and not by counting rows (`OFFSET`), so it\nstays correct when new classes appear while someone scrolls, and it costs the same on page 50\nas on page 1. A malformed `cursor` is `422 invalid_cursor`.",
         "operationId": "timeline_participants__participant_id__timeline_get",
         "parameters": [
           {
