@@ -1,6 +1,6 @@
 import { makeTranslator } from "@/i18n/translate";
 
-import { canSave, groupLabels, groupName, groupMessage, groupOutcome, type Group } from "./groups";
+import { canSave, forGroup, groupLabels, groupName, groupMessage, groupOutcome, type Group } from "./groups";
 
 const t = makeTranslator("en");
 const kids: Group = { id: "1", name: "Kids" };
@@ -46,4 +46,21 @@ test("a refused move reads as the group's own outcomes", () => {
   expect(groupOutcome(404, "group_not_found")).toBe("gone");
   expect(groupOutcome(404, "participant_not_found")).toBe("gone");
   expect(groupOutcome(403, "insufficient_role")).toBe("notOwner");
+});
+
+test("the staff filter keeps the chosen group's classes and the ones for everyone", () => {
+  const sessions = [
+    { id: "a", class_type_id: "everyone" },
+    { id: "b", class_type_id: "kids" },
+    { id: "c", class_type_id: "adults" },
+    { id: "d", class_type_id: "both" },
+    { id: "e", class_type_id: "unknown" }, // a class type that did not load: treated as for everyone
+  ];
+  const groups = { everyone: [], kids: ["k"], adults: ["a"], both: ["k", "a"] };
+
+  const ids = (groupId: string | null) => forGroup(sessions, groups, groupId).map((s) => s.id);
+
+  expect(ids(null)).toEqual(["a", "b", "c", "d", "e"]);
+  expect(ids("k")).toEqual(["a", "b", "d", "e"]);
+  expect(ids("a")).toEqual(["a", "c", "d", "e"]);
 });
