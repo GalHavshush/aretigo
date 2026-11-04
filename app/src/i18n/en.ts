@@ -76,6 +76,7 @@ export const en = {
   "schedule.needsAnswer": "Needs your answer",
   "schedule.needsAnswerLabel": "Answer for {title}",
   "schedule.needsAnswerMore": "+{count} more below",
+  "schedule.allGroups": "All",
   "schedule.nothingToday": "No classes today.",
   "schedule.newClass": "New class",
   "schedule.classFallback": "Class",

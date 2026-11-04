@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/api/client";
 import type { components } from "@/api/schema";
 
-import { groupLabels } from "./groups";
+import { groupLabels, type Group } from "./groups";
 
 import { addDays, startOfWeek, type FirstDay } from "./time";
 
@@ -18,13 +18,15 @@ type State = {
   classTypeNames: Record<string, string>;
   classTypeColours: Record<string, string>;
   classTypeGroups: Record<string, string[]>; // the names of the groups each class type is for; none = Everyone
+  classTypeGroupIds: Record<string, string[]>; // the same as ids, for the staff filter
+  groups: Group[]; // the studio's groups, for the staff filter
   offset: number; // the shown week, in weeks from the one we are in: -1 last week, 0 this week, 1 next week
   busy: "refresh" | "week" | null;
   error: boolean; // the last load failed (the screen keeps whatever it already has)
 };
 
 function empty(): State {
-  return { status: "loading", sessions: [], classTypeNames: {}, classTypeColours: {}, classTypeGroups: {}, offset: 0, busy: null, error: false };
+  return { status: "loading", sessions: [], classTypeNames: {}, classTypeColours: {}, classTypeGroups: {}, classTypeGroupIds: {}, groups: [], offset: 0, busy: null, error: false };
 }
 
 /** The studio's week `offset` weeks from the one we are in, as the instants [from, to). */
@@ -49,6 +51,8 @@ async function fetchClassTypes(): Promise<{
   names: Record<string, string>;
   colours: Record<string, string>;
   groups: Record<string, string[]>;
+  groupIds: Record<string, string[]>;
+  groupList: Group[];
 } | null> {
   try {
     // The group names are a nicety: if they do not load, the rows just show no tags.
@@ -62,6 +66,8 @@ async function fetchClassTypes(): Promise<{
           names: Object.fromEntries(data.map((c) => [c.id, c.name])),
           colours: Object.fromEntries(data.map((c) => [c.id, c.colour])),
           groups: Object.fromEntries(data.map((c) => [c.id, groupLabels(groups.data ?? [], c.group_ids)])),
+          groupIds: Object.fromEntries(data.map((c) => [c.id, c.group_ids])),
+          groupList: groups.data ?? [],
         }
       : null;
   } catch {
@@ -98,6 +104,8 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
             classTypeNames: types.names,
             classTypeColours: types.colours,
             classTypeGroups: types.groups,
+            classTypeGroupIds: types.groupIds,
+            groups: types.groupList,
             offset: 0,
             busy: null,
             error: false,
@@ -138,6 +146,8 @@ export function useSchedule(timezone: string, firstDay: FirstDay) {
         classTypeNames: types.names,
         classTypeColours: types.colours,
         classTypeGroups: types.groups,
+        classTypeGroupIds: types.groupIds,
+        groups: types.groupList,
       }));
   }, [timezone, firstDay]);
   useFocusEffect(

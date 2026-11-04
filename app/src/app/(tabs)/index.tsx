@@ -4,6 +4,7 @@ import { ActivityIndicator, FlatList, Pressable, RefreshControl, StyleSheet, Vie
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
+import { GroupFilter } from "@/components/group-filter";
 import { PageHeader } from "@/components/page-header";
 import { Row } from "@/components/row";
 import { Screen } from "@/components/screen";
@@ -16,6 +17,7 @@ import { isStaff } from "@/auth/role";
 import { useSession, type Studio } from "@/auth/session";
 import { useT } from "@/i18n/use-language";
 import type { Translator } from "@/i18n/translate";
+import { forGroup } from "@/schedule/groups";
 import { useSchedule, type ScheduledSession } from "@/schedule/use-schedule";
 import { addDays, dayKey, formatDay, formatTime, startOfDay, startOfWeek } from "@/schedule/time";
 import { useNow } from "@/schedule/use-now";
@@ -64,16 +66,24 @@ export default function Schedule() {
   // Any instant of the shown week will do for the strip: its first day.
   const shown = addDays(startOfWeek(now, zone, firstDay), schedule.offset * 7, zone);
   const [showPast, setShowPast] = useState(false);
+  // Staff can look at one group's week; a member's list is already limited by the API. With a single group
+  // there is nothing to choose between.
+  const [group, setGroup] = useState<string | null>(null);
+  const canFilter = isStaff(studio.role) && schedule.groups.length > 1;
+  const sessions = useMemo(
+    () => (canFilter ? forGroup(schedule.sessions, schedule.classTypeGroupIds, group) : schedule.sessions),
+    [canFilter, schedule.sessions, schedule.classTypeGroupIds, group],
+  );
   // The days before today in the week we are in fold into one line above Today; other weeks show every day.
   const { days, pastCount } = useMemo(() => {
-    const grouped = groupByDay(schedule.sessions, zone, t);
+    const grouped = groupByDay(sessions, zone, t);
     if (schedule.offset !== 0) return { days: grouped, pastCount: 0 };
     const all = withToday(grouped, now, zone, t);
     const past = all.filter((d) => d.key < todayKey).length;
     return { days: showPast ? all : all.filter((d) => d.key >= todayKey), pastCount: past };
-  }, [schedule.sessions, schedule.offset, zone, t, now, todayKey, showPast]);
+  }, [sessions, schedule.offset, zone, t, now, todayKey, showPast]);
   const strip = useMemo(() => {
-    const withClasses = new Set(schedule.sessions.map((s) => dayKey(Date.parse(s.starts_at), zone)));
+    const withClasses = new Set(sessions.map((s) => dayKey(Date.parse(s.starts_at), zone)));
     return weekDays(shown, zone, t.locale, firstDay).map((d) => ({
       key: d.key,
       letter: d.letter,
@@ -83,7 +93,7 @@ export default function Schedule() {
       past: d.key < todayKey,
       hasClasses: withClasses.has(d.key),
     }));
-  }, [schedule.sessions, shown, zone, t.locale, todayKey, firstDay]);
+  }, [sessions, shown, zone, t.locale, todayKey, firstDay]);
 
   const open = (id: string) => router.push({ pathname: "/session/[id]", params: { id } });
   const nameOf = (s: ScheduledSession) => schedule.classTypeNames[s.class_type_id] ?? t("schedule.classFallback");
@@ -193,6 +203,7 @@ export default function Schedule() {
                 </Text>
                 <Button variant="outline" title={t("schedule.followingWeek")} disabled={schedule.busy === "week"} onPress={schedule.nextWeek} />
               </View>
+              {canFilter && <GroupFilter groups={schedule.groups} selected={group} onSelect={setGroup} />}
               {schedule.error && (
                 <Text color="danger" accessibilityRole="alert">
                   {t("schedule.loadMoreError")}

@@ -8,6 +8,23 @@ export type Group = components["schemas"]["GroupOut"];
 export const groupLabels = (groups: Group[], ids: string[]): string[] =>
   ids.flatMap((id) => groups.find((g) => g.id === id)?.name ?? []);
 
+/**
+ * What a staff member's group filter lets through: everything when no group is chosen, otherwise the
+ * classes made for that group and the ones made for everyone (a class type with no groups).
+ * `typeGroupIds` maps a class type id to the ids of its groups.
+ */
+export function forGroup<S extends { class_type_id: string }>(
+  sessions: S[],
+  typeGroupIds: Record<string, string[]>,
+  groupId: string | null,
+): S[] {
+  if (groupId === null) return sessions;
+  return sessions.filter((s) => {
+    const ids = typeGroupIds[s.class_type_id] ?? [];
+    return ids.length === 0 || ids.includes(groupId);
+  });
+}
+
 /** The name of a group by id, or null when it is not in the list (gone, or the list has not loaded). */
 export const groupName = (groups: Group[], id: string): string | null => groups.find((g) => g.id === id)?.name ?? null;
 
