@@ -127,8 +127,9 @@ async def delete_group(
     person needs one: deleting the last is `409 last_group`.
 
     The studio's row is locked first, so two owners deleting two different groups at the same
-    moment cannot both see "another one is left" and leave the studio with none. Refusing a group
-    that people or class types still use comes with those links (steps 72 and 73).
+    moment cannot both see "another one is left" and leave the studio with none. A group that people
+    still belong to is `409 group_in_use` (the foreign key refuses, so it also holds if someone is
+    moved into it at the same moment). Class types joining in later (step 73) refuse it too.
     """
     await session.execute(select(Tenant.id).where(Tenant.id == ctx.tenant_id).with_for_update())
     row = await _own_group(session, ctx, group_id)
@@ -137,5 +138,13 @@ async def delete_group(
     )
     if kept <= 1:
         raise HTTPException(status_code=409, detail="last_group")
-    await session.delete(row)
+    try:
+        # A savepoint, so a refused delete leaves the session usable.
+        async with session.begin_nested():
+            await session.delete(row)
+    except IntegrityError as error:
+        # Someone still belongs to it: the same-studio key (participants.group_id) refuses.
+        if "fk_participants_group_same_tenant" not in str(error.orig):
+            raise
+        raise HTTPException(status_code=409, detail="group_in_use")
     await session.commit()

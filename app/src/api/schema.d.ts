@@ -261,8 +261,9 @@ export interface paths {
          *     person needs one: deleting the last is `409 last_group`.
          *
          *     The studio's row is locked first, so two owners deleting two different groups at the same
-         *     moment cannot both see "another one is left" and leave the studio with none. Refusing a group
-         *     that people or class types still use comes with those links (steps 72 and 73).
+         *     moment cannot both see "another one is left" and leave the studio with none. A group that people
+         *     still belong to is `409 group_in_use` (the foreign key refuses, so it also holds if someone is
+         *     moved into it at the same moment). Class types joining in later (step 73) refuse it too.
          */
         delete: operations["delete_group_groups__group_id__delete"];
         options?: never;
@@ -342,6 +343,32 @@ export interface paths {
          */
         get: operations["search_participants_participants_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/participants/{participant_id}/group": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Group
+         * @description Move a participant into another group of the studio (a teen becomes an adult). Owner only;
+         *     putting someone in the group they are already in is fine (200).
+         *
+         *     A participant or a group of another studio gets the same `404 participant_not_found` or
+         *     `404 group_not_found` as a missing one, so ids cannot be probed. If the group is deleted at the
+         *     very moment of the move, the same-studio key refuses the write and the answer is the same
+         *     `404 group_not_found`.
+         */
+        put: operations["set_group_participants__participant_id__group_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -988,6 +1015,14 @@ export interface components {
             /** Created */
             created: number;
         };
+        /** GroupChange */
+        GroupChange: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+        };
         /** GroupIn */
         GroupIn: {
             /** Name */
@@ -1137,11 +1172,29 @@ export interface components {
             /** Shared With Member */
             shared_with_member: boolean;
         };
+        /** ParticipantGroup */
+        ParticipantGroup: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
+        };
         /**
          * ParticipantHit
          * @description A search result: just enough to pick the person. Never an email.
          */
         ParticipantHit: {
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
             /**
              * Id
              * Format: uuid
@@ -2357,6 +2410,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParticipantHit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_group_participants__participant_id__group_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GroupChange"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ParticipantGroup"];
                 };
             };
             /** @description Validation Error */

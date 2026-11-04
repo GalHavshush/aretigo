@@ -149,7 +149,9 @@ async def test_a_hit_has_the_id_and_the_name_and_never_an_email(client, two_tena
 
     response = await search(client, two_tenants, two_tenants.a, "coach", q="quill")
 
-    assert response.json() == [{"id": str(row.id), "name": "Maya Quill"}]
+    assert response.json() == [
+        {"id": str(row.id), "name": "Maya Quill", "group_id": str(row.group_id)}
+    ]
     assert "@" not in response.text
 
 

@@ -90,8 +90,18 @@ async def _seed_studio(
     await session.execute(
         insert(Participant)
         .from_select(
-            ["tenant_id", "user_id", "name"],
-            select(Membership.tenant_id, Membership.user_id, User.name)
+            ["tenant_id", "user_id", "name", "group_id"],
+            select(
+                Membership.tenant_id,
+                Membership.user_id,
+                User.name,
+                # Everyone starts in the studio's first group by name (the starter, "Adults").
+                select(Group.id)
+                .where(Group.tenant_id == Membership.tenant_id)
+                .order_by(Group.name)
+                .limit(1)
+                .scalar_subquery(),
+            )
             .join(User, User.id == Membership.user_id)
             .where(Membership.tenant_id == tenant_id),
         )

@@ -146,6 +146,12 @@ class Participant(Base):
         UniqueConstraint("tenant_id", "user_id"),
         # Target for composite foreign keys that must stay within one studio (27b).
         UniqueConstraint("tenant_id", "id", name="uq_participants_tenant_id_id"),
+        # The group is one of this studio's own (same-studio key, as in 27b).
+        ForeignKeyConstraint(
+            ["tenant_id", "group_id"],
+            ["groups.tenant_id", "groups.id"],
+            name="fk_participants_group_same_tenant",
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
@@ -154,6 +160,10 @@ class Participant(Base):
     # ponytail: copied from users.name when created and not kept in sync; a studio can later
     # rename its own participant (e.g. a nickname) without touching the global account.
     name: Mapped[str]
+    # The one group this person belongs to (Kids, Adults...), required: whoever creates a
+    # participant must say which (the seed and the migration use the studio's starter group, the
+    # invite flow of step 50 must pick one). An owner can move the person later.
+    group_id: Mapped[uuid.UUID]
 
 
 class ClassSeries(Base):
