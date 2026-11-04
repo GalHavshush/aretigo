@@ -1,6 +1,6 @@
 import { makeTranslator } from "@/i18n/translate";
 
-import { canSave, groupLabels, groupMessage, groupOutcome, type Group } from "./groups";
+import { canSave, groupLabels, groupName, groupMessage, groupOutcome, type Group } from "./groups";
 
 const t = makeTranslator("en");
 const kids: Group = { id: "1", name: "Kids" };
@@ -34,4 +34,16 @@ test("a class type's group labels follow its order, nothing means Everyone, a go
   expect(groupLabels([kids, teens], ["2", "1"])).toEqual(["Teens", "Kids"]);
   expect(groupLabels([kids], ["1", "gone"])).toEqual(["Kids"]);
   expect(groupLabels([], ["1"])).toEqual([]);
+});
+
+test("a group's name is looked up by id, and is null when it is not in the list", () => {
+  expect(groupName([kids], "1")).toBe("Kids");
+  expect(groupName([kids], "2")).toBeNull();
+  expect(groupName([], "1")).toBeNull();
+});
+
+test("a refused move reads as the group's own outcomes", () => {
+  expect(groupOutcome(404, "group_not_found")).toBe("gone");
+  expect(groupOutcome(404, "participant_not_found")).toBe("gone");
+  expect(groupOutcome(403, "insufficient_role")).toBe("notOwner");
 });

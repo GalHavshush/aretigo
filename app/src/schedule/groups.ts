@@ -8,6 +8,9 @@ export type Group = components["schemas"]["GroupOut"];
 export const groupLabels = (groups: Group[], ids: string[]): string[] =>
   ids.flatMap((id) => groups.find((g) => g.id === id)?.name ?? []);
 
+/** The name of a group by id, or null when it is not in the list (gone, or the list has not loaded). */
+export const groupName = (groups: Group[], id: string): string | null => groups.find((g) => g.id === id)?.name ?? null;
+
 /** Whether the name can be sent: not empty, and for an existing group different from the one it has. */
 export const canSave = (name: string, group: Group | undefined) => {
   const trimmed = name.trim();

@@ -366,6 +366,8 @@ export const en = {
   "reports.loadError": "Couldn't load the reports.",
   "reports.rowLabel": "{title}, {when}. Open the report",
   "timeline.title": "Timeline",
+  "timeline.group": "Group",
+  "timeline.groupPick": "Move to group",
   "timeline.of": "{name}, open their timeline",
   "timeline.back": "Back",
   "timeline.empty": "Nothing here yet.",
