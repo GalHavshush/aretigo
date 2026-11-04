@@ -4,11 +4,15 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession } from "@/auth/session";
 import { Button } from "@/components/button";
+import { ChoiceSheet } from "@/components/choice-sheet";
+import { ListGroup, ListRow } from "@/components/list-group";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { TimelineCard } from "@/components/timeline-card";
 import { useT } from "@/i18n/use-language";
+import { groupMessage, groupName, type GroupOutcome } from "@/schedule/groups";
+import { useGroups } from "@/schedule/use-groups";
 import { useTimeline } from "@/schedule/use-timeline";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -21,6 +25,17 @@ export function TimelineView({ id, name }: { id: string; name?: string }) {
   const insets = useSafeAreaInsets();
   const t = useT();
   const timeline = useTimeline(id);
+  const groups = useGroups();
+  const [picking, setPicking] = useState(false);
+  const [refused, setRefused] = useState<GroupOutcome | null>(null);
+  const groupList = groups.status === "ready" ? groups.groups : [];
+  const current = timeline.person ? groupName(groupList, timeline.person.group_id) : null;
+  const owner = studio?.role === "owner";
+
+  async function move(groupId: string) {
+    const outcome = await timeline.setGroup(groupId);
+    setRefused(outcome === "ok" ? null : outcome);
+  }
   // ponytail: read once when the screen opens; "upcoming" and "no record" are judged against it.
   const [now] = useState(Date.now);
   const zone = studio?.timezone ?? "UTC";
@@ -33,6 +48,20 @@ export function TimelineView({ id, name }: { id: string; name?: string }) {
         keyExtractor={(e) => e.session_id}
         contentContainerStyle={{ padding: space.xl, paddingBottom: insets.bottom + space.xl }}
         ItemSeparatorComponent={() => <View style={styles.gap} />}
+        ListHeaderComponent={
+          timeline.person && current ? (
+            <View style={styles.group}>
+              <ListGroup>
+                <ListRow label={t("timeline.group")} value={current} onPress={owner ? () => setPicking(true) : undefined} />
+              </ListGroup>
+              {refused && (
+                <Text color="danger" accessibilityRole="alert">
+                  {groupMessage(t, refused)}
+                </Text>
+              )}
+            </View>
+          ) : undefined
+        }
         renderItem={({ item }) => <TimelineCard entry={item} timeZone={zone} now={now} />}
         ListEmptyComponent={
           timeline.status === "loading" ? (
@@ -70,6 +99,15 @@ export function TimelineView({ id, name }: { id: string; name?: string }) {
           ) : undefined
         }
       />
+      {picking && timeline.person && (
+        <ChoiceSheet
+          title={t("timeline.groupPick")}
+          options={groupList.map((g) => ({ value: g.id, label: g.name }))}
+          selected={timeline.person.group_id}
+          onPick={move}
+          onClose={() => setPicking(false)}
+        />
+      )}
     </Screen>
   );
 }
@@ -77,6 +115,7 @@ export function TimelineView({ id, name }: { id: string; name?: string }) {
 const styles = StyleSheet.create({
   center: { alignItems: "center", gap: space.sm, padding: space.xl },
   gap: { height: space.md },
+  group: { gap: space.sm, paddingBottom: space.lg },
   empty: { textAlign: "center", padding: space.xl },
   footer: { alignItems: "center", gap: space.sm, paddingTop: space.lg },
 });
