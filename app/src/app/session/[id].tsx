@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { ClassActionsSheet, MoreButton } from "@/components/class-actions-sheet";
+import { ClassGroups } from "@/components/class-groups";
 import { ClassPass } from "@/components/class-pass";
 import { ClassStaff } from "@/components/class-staff";
 import { PageHeader } from "@/components/page-header";
@@ -192,6 +193,7 @@ function Details({ session, stale, rsvp, attend, cancel, remove }: DetailsProps)
       />
     <View style={styles.page}>
       <ScrollView contentContainerStyle={styles.details} showsVerticalScrollIndicator={false}>
+        <ClassGroups classTypeId={session.class_type_id} />
         <ClassPass
           time={formatTime(start, zone, t.locale)}
           minutes={minutes}

@@ -107,6 +107,7 @@ export default function Schedule() {
               title={nameOf(s)}
               colour={colourOf(s)}
               state={states.get(s.id)}
+              groups={schedule.classTypeGroups[s.class_type_id]}
               cancelled={s.status === "cancelled"}
               onPress={() => open(s.id)}
             />
@@ -126,6 +127,7 @@ export default function Schedule() {
               time={timeOf(s)}
               title={nameOf(s)}
               colour={colourOf(s)}
+              groups={schedule.classTypeGroups[s.class_type_id]}
               cancelled={s.status === "cancelled"}
               onPress={() => open(s.id)}
             />

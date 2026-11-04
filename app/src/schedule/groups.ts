@@ -4,6 +4,10 @@ import type { Translator } from "@/i18n/translate";
 
 export type Group = components["schemas"]["GroupOut"];
 
+/** The names of the groups a class type is for, in the order given; empty for Everyone (no groups). A group id that is gone is skipped. */
+export const groupLabels = (groups: Group[], ids: string[]): string[] =>
+  ids.flatMap((id) => groups.find((g) => g.id === id)?.name ?? []);
+
 /** Whether the name can be sent: not empty, and for an existing group different from the one it has. */
 export const canSave = (name: string, group: Group | undefined) => {
   const trimmed = name.trim();
