@@ -195,3 +195,38 @@ def test_the_migration_refuses_existing_rows_that_cross_studios(alembic_cfg, tes
 
     # The failed migration rolled back completely (DDL is transactional in Postgres).
     assert revision == BEFORE_SAME_STUDIO_KEYS
+
+
+def test_groups_migration_gives_every_existing_studio_the_adults_group(alembic_cfg, test_db_url):
+    async def insert_studios(conn):
+        await conn.execute(
+            text(
+                "INSERT INTO tenants (name, slug, timezone) VALUES ('A', 'a', 'UTC'), ('B', 'b', 'UTC')"
+            )
+        )
+
+    async def read_groups(conn):
+        rows = await conn.execute(
+            text(
+                "SELECT t.slug, g.name FROM groups g JOIN tenants t ON t.id = g.tenant_id ORDER BY t.slug"
+            )
+        )
+        return rows.all()
+
+    async def run(work):
+        engine = create_async_engine(test_db_url, poolclass=NullPool)
+        async with engine.begin() as conn:
+            result = await work(conn)
+        await engine.dispose()
+        return result
+
+    try:
+        command.downgrade(alembic_cfg, "base")
+        command.upgrade(alembic_cfg, "d2f6a8b13c47")  # the revision just before groups
+        asyncio.run(run(insert_studios))
+        command.upgrade(alembic_cfg, "head")
+        groups = asyncio.run(run(read_groups))
+    finally:
+        command.downgrade(alembic_cfg, "base")
+
+    assert [tuple(g) for g in groups] == [("a", "Adults"), ("b", "Adults")]
