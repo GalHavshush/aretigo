@@ -31,9 +31,9 @@ test("a plural form a language leaves out falls back to its .other form", () => 
   expect(partial.count("plan.seatsLeft", 5)).toBe("5 places");
 });
 
-// Hebrew is translated screen by screen (steps 78a to 78b): until it is complete it may leave keys out and
-// English fills them in. Move "he" in here when 78b is done.
-const COMPLETE = ["en"];
+// A language listed here must have every key. (A language being translated can be left out of the list and
+// English fills the gaps; Hebrew was until step 78b.)
+const COMPLETE = ["en", "he"];
 
 test("every complete language has every key, and no language has a key English does not have", () => {
   for (const [language, dictionary] of Object.entries(DICTIONARIES)) {
@@ -55,7 +55,7 @@ test("Hebrew is written right to left and English is not", () => {
 });
 
 test("Hebrew falls back to English for a key it has not translated yet", () => {
-  const he = makeTranslator("he");
+  const he = makeTranslator("he", { "tabs.home": "בית" });
 
   expect(he("tabs.home")).toBe("בית");
   expect(he("login.email")).toBe("Email");
@@ -67,4 +67,19 @@ test("Hebrew numbers pick their plural form (one, two and other), falling back t
 
   expect(he.count("plan.seatsLeft", 5)).toBe("5 מקומות");
   expect(he.count("plan.seatsLeft", 2)).toBe("2 מקומות"); // Hebrew's "two" form has no wording yet: .other
+});
+
+test("Hebrew counted texts use the .one form for 1 and .other otherwise", () => {
+  const he = makeTranslator("he");
+
+  expect(he.count("plan.seatsLeft", 1)).toBe("נשאר מקום אחד");
+  expect(he.count("plan.seatsLeft", 5)).toBe("נשארו 5 מקומות");
+});
+
+test("every Hebrew text fills in the same values as the English one (a .one form may drop the number)", () => {
+  const holes = (text: string, key: string) =>
+    [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((name) => !(key.endsWith(".one") && name === "count")).sort();
+  for (const [key, text] of Object.entries(DICTIONARIES.he)) {
+    expect({ key, holes: holes(text, key) }).toEqual({ key, holes: holes(en[key as keyof typeof en], key) });
+  }
 });
