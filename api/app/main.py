@@ -11,6 +11,7 @@ from app.auth import router as auth_router
 from app.bookings import router as bookings_router
 from app.class_types import router as class_types_router
 from app.db import get_session
+from app.groups import router as groups_router
 from app.me import router as me_router
 from app.participants import router as participants_router
 from app.report_queue import router as report_queue_router
@@ -26,6 +27,7 @@ app.include_router(auth_router)  # getting a token: login
 app.include_router(me_router)  # the logged-in user's own data
 app.include_router(tenant_router)  # the active studio's settings (enabled modules)
 app.include_router(class_types_router)  # what a studio offers (BJJ, Pilates...)
+app.include_router(groups_router)  # who the studio's people and classes are for (Kids, Adults...)
 app.include_router(sessions_router)  # one occurrence of a class: when, and who teaches
 app.include_router(series_router)  # weekly rules that sessions are generated from
 app.include_router(bookings_router)  # RSVPs, seats and the waitlist

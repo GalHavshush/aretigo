@@ -16,7 +16,7 @@ from sqlalchemy.pool import NullPool
 from app.config import get_settings
 from app.db import get_engine, get_session
 from app.main import app
-from app.models import Membership, Participant, Tenant, User
+from app.models import Group, Membership, Participant, Tenant, User
 from app.security import create_access_token
 from app.seed import seed
 
@@ -205,6 +205,7 @@ async def two_tenants(db_session: AsyncSession) -> TwoTenants:
         db_session.add(tenant)
         db_session.add_all(users.values())
         await db_session.flush()
+        db_session.add(Group(tenant_id=tenant.id, name="Adults"))  # a studio always has a group
         db_session.add_all(
             Membership(tenant_id=tenant.id, user_id=user.id, role=role)
             for role, user in users.items()

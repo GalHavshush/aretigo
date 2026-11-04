@@ -112,6 +112,26 @@ class ClassType(Base):
     )
 
 
+class Group(Base):
+    """A group of people in one studio (Kids, Teens, Adults...), made and renamed by its owner.
+    Every person will belong to exactly one group (step 72) and a class type to none or several
+    (step 73). "Everyone" is not a row: a class type with no group is for everyone. A studio always
+    keeps at least one group (app/groups.py), because every person needs one."""
+
+    __tablename__ = "groups"
+    __table_args__ = (
+        # The target of the composite foreign keys that keep people and class types in one studio.
+        UniqueConstraint("tenant_id", "id", name="uq_groups_tenant_id_id"),
+        # Unique within a studio ignoring case, like class types. Also serves "the groups of this
+        # studio" (tenant_id leads), so no separate tenant_id index.
+        Index("uq_groups_tenant_id_lower_name", "tenant_id", text("lower(name)"), unique=True),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"))
+    name: Mapped[str]
+
+
 class Participant(Base):
     """A person as one studio knows them: the thing attendance, reports and notes attach to. A user
     is global (one account), a participant belongs to one studio, so someone in two studios has

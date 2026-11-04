@@ -50,6 +50,22 @@ async def _unarchive_class_type(client, headers):
     return await client.post(f"/class-types/{uuid.uuid4()}/unarchive", headers=headers)
 
 
+async def _list_groups(client, headers):
+    return await client.get("/groups", headers=headers)
+
+
+async def _create_group(client, headers):
+    return await client.post("/groups", json={"name": "Kids"}, headers=headers)
+
+
+async def _rename_group(client, headers):
+    return await client.put(f"/groups/{uuid.uuid4()}", json={"name": "Kids"}, headers=headers)
+
+
+async def _delete_group(client, headers):
+    return await client.delete(f"/groups/{uuid.uuid4()}", headers=headers)
+
+
 async def _create_series(client, headers):
     return await client.post("/series", json={}, headers=headers)
 
@@ -176,6 +192,10 @@ TENANT_SCOPED_ENDPOINTS: dict[tuple[str, str], object] = {
     ("PUT", "/class-types/{class_type_id}"): _rename_class_type,
     ("POST", "/class-types/{class_type_id}/archive"): _archive_class_type,
     ("POST", "/class-types/{class_type_id}/unarchive"): _unarchive_class_type,
+    ("GET", "/groups"): _list_groups,
+    ("POST", "/groups"): _create_group,
+    ("PUT", "/groups/{group_id}"): _rename_group,
+    ("DELETE", "/groups/{group_id}"): _delete_group,
     ("POST", "/series"): _create_series,
     ("GET", "/series"): _list_series,
     ("GET", "/series/{series_id}"): _get_series,

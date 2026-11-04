@@ -1,6 +1,6 @@
 from sqlalchemy import func, select, update
 
-from app.models import Membership, Tenant, User
+from app.models import Group, Membership, Tenant, User
 from app.security import hash_password, verify_password
 from app.seed import PILOT_PASSWORD, PILOT_PEOPLE, PILOT_TENANT, seed
 
@@ -44,3 +44,15 @@ async def test_seed_sets_verifiable_passwords_and_never_overwrites_them(db_sessi
         select(User.password_hash).where(User.email == "owner@example.com")
     )
     assert owner_hash == changed
+
+
+async def test_seed_gives_each_studio_one_starter_group_even_when_run_twice(db_session):
+    await seed(db_session)
+    await seed(db_session)
+
+    rows = await db_session.execute(
+        select(Group.name)
+        .join(Tenant, Tenant.id == Group.tenant_id)
+        .where(Tenant.slug == PILOT_TENANT["slug"])
+    )
+    assert rows.scalars().all() == ["Adults"]
