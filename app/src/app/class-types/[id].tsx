@@ -12,7 +12,8 @@ import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { useT } from "@/i18n/use-language";
-import { modeChoices, toBody, typeForm, typeMessage, type ClassType, type Mode } from "@/schedule/class-types";
+import { modeChoices, toBody, toggleGroup, typeForm, typeMessage, type ClassType, type Mode } from "@/schedule/class-types";
+import { useGroups } from "@/schedule/use-groups";
 import { useClassTypes } from "@/schedule/use-class-types";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -53,6 +54,7 @@ function Form({ type, types }: { type: ClassType | undefined; types: ReturnType<
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const t = useT();
+  const groups = useGroups();
   const [form, setForm] = useState(() => typeForm(type));
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -123,6 +125,30 @@ function Form({ type, types }: { type: ClassType | undefined; types: ReturnType<
             ))}
           </View>
         </View>
+        {/* a nicety: if the groups don't load the section is left out and the type keeps the ones it has */}
+        {groups.status === "ready" && (
+          <View style={styles.group}>
+            <Text variant="label">{t("classTypes.groups")}</Text>
+            <View style={styles.chips}>
+              <ChoiceChip
+                label={t("classTypes.everyone")}
+                selected={form.groupIds.length === 0}
+                onPress={() => !busy && setForm({ ...form, groupIds: [] })}
+              />
+              {groups.groups.map((g) => (
+                <ChoiceChip
+                  key={g.id}
+                  label={g.name}
+                  selected={form.groupIds.includes(g.id)}
+                  onPress={() => !busy && setForm({ ...form, groupIds: toggleGroup(form.groupIds, g.id) })}
+                />
+              ))}
+            </View>
+            <Text variant="caption" color="textMuted">
+              {t("classTypes.groupsHint")}
+            </Text>
+          </View>
+        )}
         <View style={styles.group}>
           <Text variant="label">{t("classTypes.colour")}</Text>
           <ColourPicker value={form.colour} onChange={(colour) => !busy && setForm({ ...form, colour })} />
@@ -146,5 +172,5 @@ const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.sm },
   form: { padding: space.xl, gap: space.xl },
   group: { gap: space.sm },
-  chips: { flexDirection: "row", gap: space.sm },
+  chips: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
 });

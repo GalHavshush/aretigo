@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
+import { useGroups } from "@/schedule/use-groups";
 import { splitTypes, typeMessage, typeRows, type ClassType } from "@/schedule/class-types";
 import { useClassTypes } from "@/schedule/use-class-types";
 import { useSeries } from "@/schedule/use-series";
@@ -23,6 +24,7 @@ export default function ClassTypesScreen() {
   const t = useT();
   const types = useClassTypes();
   const weekly = useSeries();
+  const groups = useGroups();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
 
@@ -35,7 +37,12 @@ export default function ClassTypesScreen() {
 
   const { active, archived } = types.status === "ready" ? splitTypes(types.types) : { active: [], archived: [] };
   // the weekly count is a nicety: without the list the rows just say how people join
-  const rows = typeRows(t, active, weekly.status === "ready" ? weekly.series : []);
+  const rows = typeRows(
+    t,
+    active,
+    weekly.status === "ready" ? weekly.series : [],
+    groups.status === "ready" ? groups.groups : [],
+  );
   const open = (id: string) => router.push({ pathname: "/class-types/[id]", params: { id } });
 
   return (
