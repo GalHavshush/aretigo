@@ -18,6 +18,7 @@ import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { Text } from "@/components/text";
 import { LANGUAGES } from "@/i18n/translate";
 import { useLanguage } from "@/i18n/use-language";
+import { useGroups } from "@/schedule/use-groups";
 import { useSeries } from "@/schedule/use-series";
 import { useWeekStart } from "@/schedule/use-week-start";
 import { languageValue, studioCounts } from "@/settings/rows";
@@ -137,12 +138,18 @@ function StudioRows() {
   const { t } = useLanguage();
   const list = useSeries();
   const counts = list.status === "ready" ? studioCounts(list.types, list.series) : null;
+  const groups = useGroups();
   return (
     <ListGroup title={t("settings.studio")}>
       <ListRow
         label={t("settings.classTypes")}
         value={counts ? String(counts.types) : ""}
         onPress={() => router.push("/class-types")}
+      />
+      <ListRow
+        label={t("settings.groups")}
+        value={groups.status === "ready" ? String(groups.groups.length) : ""}
+        onPress={() => router.push("/groups")}
       />
       <ListRow
         label={t("settings.weeklyClasses")}
