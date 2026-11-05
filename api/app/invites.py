@@ -4,17 +4,28 @@ from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, EmailStr
+from fastapi.concurrency import run_in_threadpool
+from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import TokenResponse, issue_refresh_token
 from app.config import get_settings
 from app.db import get_session
 from app.deps import TenantContext, require_role
 from app.mailer import Email, MailerDep
-from app.models import Group, Invite, Membership, Tenant, User
-from app.security import generate_refresh_token, hash_refresh_token
+from app.models import Group, Invite, Membership, Participant, Tenant, User
+from app.password_rules import password_problem
+from app.security import (
+    DUMMY_HASH,
+    create_access_token,
+    generate_refresh_token,
+    hash_password,
+    hash_refresh_token,
+    verify_password,
+)
+from app.text import NoNul
 
 router = APIRouter(prefix="/invites", tags=["invites"])
 
@@ -149,3 +160,90 @@ async def create_invite(
         raise HTTPException(status_code=502, detail="email_failed")
     await session.commit()
     return created
+
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), NoNul]
+
+
+class AcceptIn(BaseModel):
+    token: str
+    password: str
+    # Needed to create a new account; ignored when the email already has one.
+    name: Name | None = None
+
+
+@router.post("/accept")
+async def accept_invite(
+    body: AcceptIn, session: Annotated[AsyncSession, Depends(get_session)]
+) -> TokenResponse:
+    """Use the link from an invite email. No login: the one-time token is the credential.
+
+    A token that is unknown, expired or already used is the same `404 invite_not_found`. If the
+    invited email has no account, `name` and a `password` that follows the password rules create
+    one (`422 name_required`, `password_too_short`, `password_too_long`, `password_needs_lowercase`,
+    `password_needs_uppercase`, `password_needs_digit`, `password_needs_symbol`);
+    if it has one, its current `password` is checked like a login (`401 invalid_credentials`).
+    Either way the person joins the studio in the invited role and group and gets login tokens.
+    """
+    # Locked: two requests with the same link take turns, so the second one sees it used.
+    invite = await session.scalar(
+        select(Invite).where(Invite.token_hash == hash_refresh_token(body.token)).with_for_update()
+    )
+    now = datetime.now(UTC)
+    if invite is None or invite.accepted_at is not None or invite.expires_at <= now:
+        raise HTTPException(status_code=404, detail="invite_not_found")
+
+    tenant = await session.get(Tenant, invite.tenant_id)
+    user = await session.scalar(select(User).where(User.email == invite.email))
+    if user is None:
+        if body.name is None:
+            raise HTTPException(status_code=422, detail="name_required")
+        if problem := password_problem(body.password):
+            raise HTTPException(status_code=422, detail=problem)
+        user = User(
+            email=invite.email,
+            name=body.name,
+            locale=tenant.default_locale,
+            # In a thread: argon2 is deliberately slow and would block every other request.
+            password_hash=await run_in_threadpool(hash_password, body.password),
+        )
+        session.add(user)
+        try:
+            await session.flush()
+        except IntegrityError as error:
+            # The same email became an account a moment ago (another studio's invite, same instant).
+            if "users_email_key" not in str(error.orig):
+                raise
+            raise HTTPException(status_code=409, detail="account_conflict")
+    else:
+        # Same check, same answer and same cost as login: a wrong password reveals nothing more.
+        password_ok = await run_in_threadpool(
+            verify_password, body.password, user.password_hash or DUMMY_HASH
+        )
+        if not (user.password_hash and password_ok):
+            raise HTTPException(
+                status_code=401,
+                detail="invalid_credentials",
+                headers={"WWW-Authenticate": "Bearer"},
+            )
+        already_member = await session.scalar(
+            select(Membership.id).where(
+                Membership.tenant_id == invite.tenant_id, Membership.user_id == user.id
+            )
+        )
+        if already_member is not None:
+            raise HTTPException(status_code=409, detail="already_member")
+
+    # Membership and participant always come together (a participant is what attendance and notes
+    # attach to), and the invite is used up in the same transaction.
+    session.add(Membership(tenant_id=invite.tenant_id, user_id=user.id, role=invite.role))
+    session.add(
+        Participant(
+            tenant_id=invite.tenant_id, user_id=user.id, name=user.name, group_id=invite.group_id
+        )
+    )
+    invite.accepted_at = now
+    access_token = create_access_token(user.id)
+    refresh_token = await issue_refresh_token(session, user.id)
+    await session.commit()
+    return TokenResponse(access_token=access_token, refresh_token=refresh_token)

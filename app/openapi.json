@@ -1,6 +1,37 @@
 {
   "components": {
     "schemas": {
+      "AcceptIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "AcceptIn",
+        "type": "object"
+      },
       "AttendanceIn": {
         "properties": {
           "attended": {
@@ -3248,6 +3279,48 @@
           }
         ],
         "summary": "Create Invite",
+        "tags": [
+          "invites"
+        ]
+      }
+    },
+    "/invites/accept": {
+      "post": {
+        "description": "Use the link from an invite email. No login: the one-time token is the credential.\n\nA token that is unknown, expired or already used is the same `404 invite_not_found`. If the\ninvited email has no account, `name` and a `password` that follows the password rules create\none (`422 name_required`, `password_too_short`, `password_too_long`, `password_needs_lowercase`,\n`password_needs_uppercase`, `password_needs_digit`, `password_needs_symbol`);\nif it has one, its current `password` is checked like a login (`401 invalid_credentials`).\nEither way the person joins the studio in the invited role and group and gets login tokens.",
+        "operationId": "accept_invite_invites_accept_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Accept Invite",
         "tags": [
           "invites"
         ]
