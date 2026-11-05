@@ -140,6 +140,7 @@ const styles = StyleSheet.create({
   group: { gap: space.sm },
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   chips: { flexDirection: "row", gap: space.sm },
-  time: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
+  // a time reads hours then minutes, left to right, in every language
+  time: { direction: "ltr", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
   was: { textDecorationLine: "line-through" },
 });

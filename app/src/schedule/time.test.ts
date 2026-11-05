@@ -165,3 +165,10 @@ test("zonedInstant is right on the days the clocks change", () => {
 test("the hour keeps its leading zero in Hebrew too", () => {
   expect(formatTime(Date.UTC(2026, 10, 5, 5, 0), JERUSALEM, "he-IL")).toBe("07:00");
 });
+
+test("in Hebrew the times of a range stay in reading order, isolated from the line", () => {
+  const start = iso("2026-11-02T23:00:00Z");
+  const end = iso("2026-11-03T00:00:00Z");
+
+  expect(formatRange(start, end, JERUSALEM, "he-IL")).toMatch(/\u20662?01:00\u201302:00\u2069$/);
+});
