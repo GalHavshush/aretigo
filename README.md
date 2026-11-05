@@ -150,7 +150,9 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── db.py                async engine and the per-request session dependency
 │   ├── models.py            SQLAlchemy models: User, Tenant, Membership, ClassType, Participant, ClassSeries, ClassSession, Rsvp, ClassReport, ParticipantNote, RefreshToken
 │   ├── security.py          password hashing (argon2), access tokens (JWT), refresh-token generation and hashing
-│   └── seed.py              creates the pilot studio, its people and their participants, plus a marked demo studio (python -m app.seed)
+│   └── seed.py              creates the pilot studio, its people and their participants, plus marked demo studios (a second English one and a Hebrew one with classes) (python -m app.seed)
+├── scripts/
+│   └── seed_showcase.py     two realistic studios (English and Hebrew, 60 members each, six weeks of classes, RSVPs, reports and notes) for the website screenshots; refuses any database but the throwaway `aretigo_showcase`
 ├── migrations/              Alembic
 │   ├── env.py               how Alembic connects (URL comes from app settings)
 │   └── versions/            one file per schema change
