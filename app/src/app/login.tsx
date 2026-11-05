@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Keyboard, KeyboardAvoidingView, Platform } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Platform, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Hero, Screen, Sheet } from "@/components/screen";
@@ -7,7 +7,9 @@ import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { useSession, type SignInResult } from "@/auth/session";
 import type { Key } from "@/i18n/en";
-import { useT } from "@/i18n/use-language";
+import { useLanguage } from "@/i18n/use-language";
+import { lineHeightFor } from "@/theme/fonts";
+import { type } from "@/theme/tokens";
 
 const MESSAGES: Record<Exclude<SignInResult, "ok">, Key> = {
   invalid: "login.invalid",
@@ -32,13 +34,15 @@ function useKeyboardOpen() {
 
 export default function Login() {
   const { signIn } = useSession();
-  const t = useT();
+  const { t, language } = useLanguage();
   const keyboardOpen = useKeyboardOpen();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // Hebrew lines are taller, which would push the slogan down: take that back so it sits where it does in English
+  const titleExtra = 2 * (lineHeightFor(type.display.fontSize, type.display.lineHeight, language) - type.display.lineHeight);
   const canSubmit = email.trim() !== "" && password !== "" && !busy;
 
   async function submit() {
@@ -64,9 +68,12 @@ export default function Login() {
           <Text variant="display" color="onAccent">
             {t("login.title")}
           </Text>
-          <Text variant="eyebrow" color="onAccent">
-            {t("brand.slogan")}
-          </Text>
+          {/* the brand line sits on the left in every language, clear of the figure's raised arm */}
+          <View style={{ direction: "ltr", alignSelf: "stretch", marginTop: -titleExtra }}>
+            <Text variant="eyebrow" color="onAccent">
+              {t("brand.slogan")}
+            </Text>
+          </View>
         </Hero>
         <Sheet>
           <TextField

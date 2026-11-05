@@ -1,4 +1,4 @@
-import type { Language } from "@/i18n/translate";
+import { HAS_RTL_LETTERS, type Language } from "@/i18n/translate";
 
 // Figtree and Barlow Condensed have no Hebrew letters, so Hebrew text is set in Heebo. Times and big numbers
 // ("18:00", counts) are digits only: they keep the condensed face in every language.
@@ -21,3 +21,11 @@ export const familyFor = (family: string, language: Language, digitsOnly = false
  */
 export const lineHeightFor = (fontSize: number, lineHeight: number, language: Language): number =>
   language === "he" ? Math.max(lineHeight, Math.round(fontSize * 1.25)) : lineHeight;
+
+/**
+ * The language whose font a piece of text is set in. In the Hebrew app only text with Hebrew letters needs Heebo;
+ * English text (a class name, a note) keeps the English faces, as in the English app. Text we cannot read
+ * (several children, not a plain string) follows the app language.
+ */
+export const fontLanguage = (language: Language, text: string | null): Language =>
+  language === "he" && text !== null && !HAS_RTL_LETTERS.test(text) ? "en" : language;

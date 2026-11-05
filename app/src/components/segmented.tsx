@@ -33,5 +33,6 @@ export function Segmented<T extends string>({ options, value, onChange }: Props<
 
 const styles = StyleSheet.create({
   bar: { flexDirection: "row", padding: 3, borderRadius: radius.md },
-  option: { flex: 1, alignItems: "center", justifyContent: "center", minHeight: 38, borderRadius: radius.md - 3, paddingHorizontal: space.md },
+  // flexGrow, not flex: 1, so an option is at least as wide as its text (a longer word in another language widens the bar)
+  option: { flexGrow: 1, alignItems: "center", justifyContent: "center", minHeight: 38, borderRadius: radius.md - 3, paddingHorizontal: space.md },
 });

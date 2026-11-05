@@ -1,5 +1,5 @@
 import { en } from "./en";
-import { DICTIONARIES, isRtl, makeTranslator } from "./translate";
+import { DICTIONARIES, isRtl, makeTranslator, textDirection } from "./translate";
 
 const t = makeTranslator("en");
 
@@ -101,5 +101,12 @@ test("an English sentence isolates a Hebrew name but leaves a Latin one alone", 
 test("join puts a dot between the parts, skips empty ones and isolates where needed", () => {
   expect(makeTranslator("en").join(["Morning Yoga", "Tue 3 Nov", undefined, false])).toBe("Morning Yoga · Tue 3 Nov");
   expect(makeTranslator("en").join(["יוגה", "Tue 3 Nov"])).toBe("⁨יוגה⁩ · Tue 3 Nov");
-  expect(makeTranslator("he").join(["Pilot Studio", "בעלים"])).toBe("⁨Pilot Studio⁩ · ⁨בעלים⁩");
+  expect(makeTranslator("he").join(["Pilot Studio", "בעלים"])).toBe("\u200f⁨Pilot Studio⁩ · ⁨בעלים⁩"); // starts with a right-to-left mark
+});
+
+test("free text reads by its first letter that has a direction", () => {
+  expect(textDirection("A slow, gentle start")).toBe("ltr");
+  expect(textDirection("שיעור איטי ורגוע")).toBe("rtl");
+  expect(textDirection("12:30 שיעור")).toBe("rtl"); // digits have no direction of their own
+  expect(textDirection("12:30")).toBeNull();
 });

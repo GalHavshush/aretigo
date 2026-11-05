@@ -208,8 +208,8 @@ function Details({ session, stale, rsvp, attend, cancel, remove }: DetailsProps)
             <Text variant="eyebrow" color="textMuted">
               {t("session.about")}
             </Text>
-            {session.class_type_description && <Text>{session.class_type_description}</Text>}
-            {session.preview && <Text>{session.preview}</Text>}
+            {session.class_type_description && <Text content>{session.class_type_description}</Text>}
+            {session.preview && <Text content>{session.preview}</Text>}
           </View>
         )}
 

@@ -36,7 +36,7 @@ export function TimelineCard({ entry, timeZone, now }: Props) {
       {entry.summary && (
         <View style={styles.block}>
           <Text variant="eyebrow">{t("timeline.summary")}</Text>
-          <Text>{entry.summary}</Text>
+          <Text content>{entry.summary}</Text>
         </View>
       )}
       {entry.notes.length > 0 && (
@@ -44,7 +44,7 @@ export function TimelineCard({ entry, timeZone, now }: Props) {
           <Text variant="eyebrow">{t("timeline.notes")}</Text>
           {entry.notes.map((n) => (
             <View key={n.id} style={styles.note}>
-              <Text>{n.body}</Text>
+              <Text content>{n.body}</Text>
               {noteMeta(t, n) && (
                 <Text variant="caption" color="textMuted">
                   {noteMeta(t, n)}
