@@ -12,6 +12,7 @@ from app.bookings import router as bookings_router
 from app.class_types import router as class_types_router
 from app.db import get_session
 from app.groups import router as groups_router
+from app.invites import router as invites_router
 from app.me import router as me_router
 from app.participants import router as participants_router
 from app.report_queue import router as report_queue_router
@@ -36,6 +37,7 @@ app.include_router(attendance_counts_router)  # how many planned, came and did n
 app.include_router(reports_router)  # the coach's report on a session
 app.include_router(report_queue_router)  # the classes whose report a coach can write
 app.include_router(staff_router)  # who can teach: the owner's coach picker
+app.include_router(invites_router)  # inviting people by email
 app.include_router(participants_router)  # what the studio knows about a participant
 app.include_router(timeline_router)  # a participant's history, class by class
 

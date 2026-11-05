@@ -137,6 +137,7 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── reports.py           PUT /sessions/{id}/report (the coach's class report, with a private note per attendee, saved in one transaction), GET /sessions/{id}/report (staff: the whole report; a member: only the summary, and only if they attended)
 │   ├── report_queue.py      GET /report-queue?from&to (staff: the classes that already took place whose report the caller may write, newest first, each with whether a report exists, plus `has_earlier`: whether an older one is waiting; a coach sees their own, an owner all)
 │   ├── staff.py             GET /staff (owner only: the studio's coaches and owners by name, for the coach picker)
+│   ├── invites.py           POST /invites (owner only: invite an email to the studio in a role and group; a one-time link is emailed, only its hash is stored, a new invite replaces the pending one, a failed send keeps nothing)
 │   ├── participants.py      GET /participants/{id}/notes (the notes coaches wrote about a participant: staff see all, a member only the notes shared with them about themselves; GET /participants name search for staff, with each person's group; PUT /participants/{id}/group, an owner moves someone to another group)
 │   ├── visibility.py        which classes a member may see: for everyone, for their group, or ones they already have a plan or attendance for (staff see all)
 │   ├── timeline.py          GET /participants/{id}/timeline (a participant's classes, newest first, with booking, attendance, summary and notes; cursor-paginated; staff see all, a member only their own and what was shared)
@@ -146,9 +147,9 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── export_openapi.py    writes the API's OpenAPI schema to a file (python -m app.export_openapi; used by the app's npm run gen:api)
 │   ├── text.py              rules shared by every stored free-text field (no NUL characters)
 │   ├── deletion.py          what deleting an account erases, anonymizes and keeps (the policy, in one place)
-│   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET, and the mail settings SMTP_HOST, SMTP_PORT, EMAIL_FROM, which default to Mailpit)
+│   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET, the mail settings SMTP_HOST, SMTP_PORT, EMAIL_FROM, which default to Mailpit, and INVITE_LINK_BASE)
 │   ├── db.py                async engine and the per-request session dependency
-│   ├── models.py            SQLAlchemy models: User, Tenant, Membership, ClassType, Participant, ClassSeries, ClassSession, Rsvp, ClassReport, ParticipantNote, RefreshToken
+│   ├── models.py            SQLAlchemy models: User, Tenant, Membership, Invite, ClassType, Participant, ClassSeries, ClassSession, Rsvp, ClassReport, ParticipantNote, RefreshToken
 │   ├── mailer.py            sending email: a `Mailer` interface behind a FastAPI dependency (`get_mailer`) and an SMTP implementation; a failed send raises
 │   ├── security.py          password hashing (argon2), access tokens (JWT), refresh-token generation and hashing
 │   └── seed.py              creates the pilot studio, its people and their participants, plus marked demo studios (a second English one and a Hebrew one with classes) (python -m app.seed)
@@ -159,7 +160,7 @@ api/                         FastAPI backend (Python, managed with uv)
 │   └── versions/            one file per schema change
 ├── tests/
 │   ├── conftest.py          test database, migrated_db, client, real-commit and two-studio fixtures
-│   └── test_*.py            config, health, mailer, migrations, users, tenants, memberships, seed, security, auth, deps, me, refresh_tokens, logout, refresh, token_families, reuse_detection, tenant_ctx, tenant_isolation, class_types, participants, sessions, rsvps, attendance, modules, capacity, waitlist, booking_race (concurrency and the session row lock), same_studio_links, reports, notes (incl. sharing), report_summaries, report_queue, timeline, series, series_generation, series_edit, series_end, series_races (edit, extend, end and delete against requests in flight), session_delete, series_delete, account_deletion, nul_characters, seed_demo, session_detail, openapi_snapshot, docs
+│   └── test_*.py            config, health, mailer, invites, migrations, users, tenants, memberships, seed, security, auth, deps, me, refresh_tokens, logout, refresh, token_families, reuse_detection, tenant_ctx, tenant_isolation, class_types, participants, sessions, rsvps, attendance, modules, capacity, waitlist, booking_race (concurrency and the session row lock), same_studio_links, reports, notes (incl. sharing), report_summaries, report_queue, timeline, series, series_generation, series_edit, series_end, series_races (edit, extend, end and delete against requests in flight), session_delete, series_delete, account_deletion, nul_characters, seed_demo, session_detail, openapi_snapshot, docs
 ├── alembic.ini
 ├── pyproject.toml           dependencies and tool settings
 └── .env.example             template for api/.env

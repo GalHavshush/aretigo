@@ -409,3 +409,43 @@ class RefreshToken(Base):
     # NULL = still usable. Set when the token is used up (rotation) or its login is ended
     # (logout); never cleared again.
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class Invite(Base):
+    """An owner's invitation for one email to join one studio in one role and group (step 81).
+    Only the SHA-256 hash of the one-time token is stored; the token itself exists only in the
+    email. A studio has at most one pending (not yet accepted) invite per email: inviting again
+    replaces it, so the old link stops working. Accepted invites stay as a record."""
+
+    __tablename__ = "invites"
+    __table_args__ = (
+        CheckConstraint("role IN ('owner', 'coach', 'member')", name="ck_invites_role"),
+        # The group is one of this studio's own (same-studio key, as in 27b).
+        ForeignKeyConstraint(
+            ["tenant_id", "group_id"],
+            ["groups.tenant_id", "groups.id"],
+            name="fk_invites_group_same_tenant",
+        ),
+        # One pending invite per studio and email, enforced by the database so two simultaneous
+        # invites cannot both succeed. tenant_id leads, so it also serves "this studio's invites".
+        Index(
+            "uq_invites_pending_tenant_email",
+            "tenant_id",
+            "email",
+            unique=True,
+            postgresql_where=text("accepted_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"))
+    # Stored lowercased, like users.email, so accepting finds the same account login would.
+    email: Mapped[str]
+    role: Mapped[str]
+    group_id: Mapped[uuid.UUID]
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # NULL = still pending. Set when the person accepts (81b).
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    invited_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

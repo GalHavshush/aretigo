@@ -15,6 +15,7 @@ from sqlalchemy.pool import NullPool
 
 from app.config import get_settings
 from app.db import get_engine, get_session
+from app.mailer import Email, get_mailer
 from app.main import app
 from app.models import Group, Membership, Participant, Tenant, User
 from app.security import create_access_token
@@ -85,6 +86,29 @@ async def client(db_session: AsyncSession):
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield client
     app.dependency_overrides.clear()
+
+
+class RecordingMailer:
+    """Stands in for the real mailer: keeps what would have been sent, or fails like a mail server
+    that is down when `fail` is set."""
+
+    def __init__(self) -> None:
+        self.sent: list[Email] = []
+        self.fail = False
+
+    async def send(self, email: Email) -> None:
+        if self.fail:
+            raise ConnectionRefusedError("the mail server is down")
+        self.sent.append(email)
+
+
+@pytest.fixture
+def mailer():
+    """Swap the app's real mailer for a recording one; endpoint code doesn't change."""
+    recorder = RecordingMailer()
+    app.dependency_overrides[get_mailer] = lambda: recorder
+    yield recorder
+    app.dependency_overrides.pop(get_mailer, None)
 
 
 # --- real commits, for the few tests that need them (rollback, concurrency) ---

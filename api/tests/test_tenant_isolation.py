@@ -76,6 +76,14 @@ async def _create_series(client, headers):
     return await client.post("/series", json={}, headers=headers)
 
 
+async def _create_invite(client, headers):
+    return await client.post(
+        "/invites",
+        json={"email": "new@example.com", "role": "member", "group_id": str(uuid.uuid4())},
+        headers=headers,
+    )
+
+
 async def _list_series(client, headers):
     return await client.get("/series", headers=headers)
 
@@ -200,6 +208,7 @@ TENANT_SCOPED_ENDPOINTS: dict[tuple[str, str], object] = {
     ("POST", "/class-types/{class_type_id}/unarchive"): _unarchive_class_type,
     ("GET", "/groups"): _list_groups,
     ("POST", "/groups"): _create_group,
+    ("POST", "/invites"): _create_invite,
     ("PUT", "/groups/{group_id}"): _rename_group,
     ("DELETE", "/groups/{group_id}"): _delete_group,
     ("PUT", "/participants/{participant_id}/group"): _set_group,
