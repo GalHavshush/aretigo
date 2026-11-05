@@ -39,7 +39,13 @@ export type Translator = {
 // left or the value itself has Hebrew/Arabic letters; plain Latin text in an English sentence stays untouched.
 const FSI = "\u2068";
 const PDI = "\u2069";
-const HAS_RTL_LETTERS = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+export const HAS_RTL_LETTERS = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/;
+/** Which way free text reads, by its first letter that has a direction; null when it has none (digits, signs). */
+export function textDirection(value: string): "ltr" | "rtl" | null {
+  const first = value.match(/[A-Za-z\u00C0-\u02AF\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF]/)?.[0];
+  return first === undefined ? null : HAS_RTL_LETTERS.test(first) ? "rtl" : "ltr";
+}
+
 export const isolate = (value: string, language: Language): string =>
   isRtl(language) || HAS_RTL_LETTERS.test(value) ? `${FSI}${value}${PDI}` : value;
 
@@ -60,11 +66,16 @@ export function makeTranslator(language: Language, dictionary: Dictionary = DICT
     const key = `${base}.${form}` as Key;
     return fill(lookup(key in en ? key : (`${base}.other` as Key)), language, { count: n, ...params });
   };
-  t.join = (parts: (string | undefined | false)[]) =>
-    parts
+  // A line made only of isolated parts has no letter of its own to decide its direction, so iOS lays it out
+  // left to right and the parts come out in reverse order. An RLM (a right-to-left mark) up front fixes that.
+  const RLM = "\u200f";
+  t.join = (parts: (string | undefined | false)[]) => {
+    const line = parts
       .filter((part): part is string => !!part)
       .map((part) => isolate(part, language))
       .join(" \u00b7 ");
+    return isRtl(language) && line ? RLM + line : line;
+  };
   t.language = language;
   t.locale = locale;
   return t;

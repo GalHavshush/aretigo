@@ -2,26 +2,26 @@ import * as SecureStore from "expo-secure-store";
 
 import { LANGUAGES, isRtl, type Language } from "./translate";
 
-// The phone's language, or one picked here.
-export type LanguageChoice = "system" | Language;
+const pick = (code: string | null) => LANGUAGES.find((l) => l.value === code)?.value;
 
-/** Anything stored that is not a language we have (nothing saved, an old value) means System. */
-export function parseChoice(raw: string | null): LanguageChoice {
-  return LANGUAGES.find((l) => l.value === raw)?.value ?? "system";
+/** A saved language, else the first of the phone's languages we have, else English. */
+export function parseChoice(raw: string | null, phoneLanguages: (string | null)[]): Language {
+  return pick(raw) ?? phoneLanguages.map(pick).find((l) => l !== undefined) ?? "en";
 }
 
-/** The language to show: the pick, or the first of the phone's languages we have, else English. */
-export function resolveLanguage(choice: LanguageChoice, phoneLanguages: (string | null)[]): Language {
-  if (choice !== "system") return choice;
-  return LANGUAGES.find((l) => phoneLanguages.includes(l.value))?.value ?? "en";
-}
-
-/** Whether picking `choice` changes the layout direction, so the app has to restart to show it. */
-export const needsRestart = (choice: LanguageChoice, phoneLanguages: (string | null)[], currentlyRtl: boolean): boolean =>
-  isRtl(resolveLanguage(choice, phoneLanguages)) !== currentlyRtl;
+/** Whether showing `language` changes the layout direction, so the app has to restart to show it. */
+export const needsRestart = (language: Language, currentlyRtl: boolean): boolean => isRtl(language) !== currentlyRtl;
 
 // A choice about this phone, not about the account, so sign-out leaves it alone.
 const KEY = "app.language";
 
-export const saveChoice = (c: LanguageChoice): Promise<void> => SecureStore.setItemAsync(KEY, c);
-export const loadChoice = async (): Promise<LanguageChoice> => parseChoice(await SecureStore.getItemAsync(KEY));
+export const saveChoice = (c: Language): Promise<void> => SecureStore.setItemAsync(KEY, c);
+
+/** The saved language. The first time (nothing saved) it starts from the phone's language and saves that,
+ *  so from then on only the choice made in Settings decides, whatever the phone is set to. */
+export async function loadChoice(phoneLanguages: (string | null)[]): Promise<Language> {
+  const raw = await SecureStore.getItemAsync(KEY);
+  const choice = parseChoice(raw, phoneLanguages);
+  if (raw !== choice) await saveChoice(choice);
+  return choice;
+}

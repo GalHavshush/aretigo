@@ -1,4 +1,4 @@
-import { familyFor, lineHeightFor } from "./fonts";
+import { familyFor, fontLanguage, lineHeightFor } from "./fonts";
 
 test("English keeps its fonts", () => {
   expect(familyFor("Figtree_700Bold", "en")).toBe("Figtree_700Bold");
@@ -23,4 +23,13 @@ test("Hebrew lines are at least 1.25 times the size; English lines are untouched
   expect(lineHeightFor(56, 54, "he")).toBe(70);
   expect(lineHeightFor(16, 22, "he")).toBe(22);
   expect(lineHeightFor(56, 54, "en")).toBe(54);
+});
+
+test("in the Hebrew app only text with Hebrew letters is set in the Hebrew font", () => {
+  expect(fontLanguage("he", "שיעור יוגה")).toBe("he");
+  expect(fontLanguage("he", "Morning Yoga")).toBe("en");
+  expect(fontLanguage("he", "07:00")).toBe("en");
+  expect(fontLanguage("he", "היי Maya")).toBe("he");
+  expect(fontLanguage("he", null)).toBe("he"); // unknown content follows the app
+  expect(fontLanguage("en", "שיעור")).toBe("en");
 });

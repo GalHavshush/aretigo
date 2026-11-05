@@ -76,7 +76,7 @@ export default function ClassSummary() {
             <View style={[styles.card, styles.note, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
               <Text variant="eyebrow">{t("summary.note")}</Text>
               {notes.map((n) => (
-                <Text key={n.id}>{n.body}</Text>
+                <Text key={n.id} content>{n.body}</Text>
               ))}
             </View>
             <Text variant="label" color="textMuted" style={styles.hint}>

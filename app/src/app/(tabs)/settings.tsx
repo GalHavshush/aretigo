@@ -1,4 +1,3 @@
-import { getLocales } from "expo-localization";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Alert, I18nManager, ScrollView, StyleSheet, Switch, View } from "react-native";
@@ -17,12 +16,12 @@ import { StudioMark } from "@/components/studio-badge";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { Text } from "@/components/text";
 import { needsRestart } from "@/i18n/language";
-import { LANGUAGES } from "@/i18n/translate";
+import { LANGUAGES, type Language } from "@/i18n/translate";
 import { useLanguage } from "@/i18n/use-language";
 import { useGroups } from "@/schedule/use-groups";
 import { useSeries } from "@/schedule/use-series";
 import { useWeekStart } from "@/schedule/use-week-start";
-import { languageValue, studioCounts } from "@/settings/rows";
+import { studioCounts } from "@/settings/rows";
 import { PREFERENCES } from "@/theme/preference";
 import { radius, space } from "@/theme/tokens";
 import { usePreference } from "@/theme/use-preference";
@@ -34,7 +33,7 @@ export default function Settings() {
   const { user, studio, leaveStudio, signOut, deleteAccount } = useSession();
   const insets = useSafeAreaInsets();
   const { preference, setPreference } = usePreference();
-  const { t, choice, setChoice } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
   const { colors } = useTheme();
   const { mondayStart, setMondayStart } = useWeekStart();
   const [deleting, setDeleting] = useState(false);
@@ -42,12 +41,11 @@ export default function Settings() {
 
   // A language with the other reading direction needs the app to restart (the layout direction is only read at
   // start), so ask first; the choice is saved and the restart happens when the person agrees.
-  function pickLanguage(value: typeof choice) {
-    const phone = getLocales().map((l) => l.languageCode);
-    if (!needsRestart(value, phone, I18nManager.isRTL)) return setChoice(value);
+  function pickLanguage(value: Language) {
+    if (!needsRestart(value, I18nManager.isRTL)) return setLanguage(value);
     Alert.alert(t("language.restartTitle"), t("language.restartBody"), [
       { text: t("common.cancel"), style: "cancel" },
-      { text: t("language.restartConfirm"), onPress: () => setChoice(value) },
+      { text: t("language.restartConfirm"), onPress: () => setLanguage(value) },
     ]);
   }
   // only offered to people who belong to more than one studio
@@ -95,7 +93,7 @@ export default function Settings() {
           />
           <ListRow
             label={t("account.language")}
-            value={languageValue(t, choice, getLocales().map((l) => l.languageCode))}
+            value={LANGUAGES.find((l) => l.value === language)?.name}
             onPress={() => setPicking(true)}
           />
           <ListRow
@@ -130,12 +128,9 @@ export default function Settings() {
       {picking && (
         <ChoiceSheet
           title={t("account.language")}
-          options={[
-            { value: "system", label: t("common.system") },
-            ...LANGUAGES.map((l) => ({ value: l.value as string, label: l.name })),
-          ]}
-          selected={choice}
-          onPick={(value) => pickLanguage(value as typeof choice)}
+          options={LANGUAGES.map((l) => ({ value: l.value as string, label: l.name }))}
+          selected={language}
+          onPick={(value) => pickLanguage(value as Language)}
           onClose={() => setPicking(false)}
         />
       )}
@@ -183,7 +178,8 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   who: { flex: 1 },
-  segmented: { width: 190 },
-  powered: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, marginTop: space.lg },
+  segmented: { minWidth: 190 }, // grows when a language needs more room (Hebrew "אוטומטי" wrapped at a fixed 190)
+  // the brand line looks the same in every language: logo first on the left, whatever the reading direction
+  powered: { direction: "ltr", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, marginTop: space.lg },
   slogan: { textAlign: "center" },
 });

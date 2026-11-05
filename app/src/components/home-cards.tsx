@@ -58,7 +58,7 @@ export function CoachNoteCard({ when, tag, body, label, onPress }: NoteProps) {
         </Text>
         <Pill label={tag} tone="accent" />
       </View>
-      <Text numberOfLines={4}>{body}</Text>
+      <Text content numberOfLines={4}>{body}</Text>
     </Pressable>
   );
 }

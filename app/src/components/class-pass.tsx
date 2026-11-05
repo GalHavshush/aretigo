@@ -3,7 +3,7 @@ import { StyleSheet, View } from "react-native";
 import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
 import { seatsFilled } from "@/schedule/seats";
-import { radius, space } from "@/theme/tokens";
+import { fontFamily, radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
 type Props = {
@@ -63,7 +63,8 @@ export function ClassPass({ time, minutes, coach, seats, capacity, seatsLeft }: 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.lg - 4, borderWidth: 1, padding: space.lg, gap: space.md },
   top: { flexDirection: "row", alignItems: "baseline", gap: space.md },
-  time: { fontSize: 64, lineHeight: 60 },
+  // digits only, so the condensed face in every language (Heebo's digits are taller and were clipped at this line height)
+  time: { fontFamily: fontFamily.display, fontSize: 64, lineHeight: 60 },
   line: { flexDirection: "row", alignItems: "baseline", justifyContent: "space-between" },
   seats: { gap: space.sm },
   track: { height: 8, borderRadius: 4, overflow: "hidden" },

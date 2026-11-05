@@ -3,14 +3,13 @@ import type { Dictionary } from "./translate";
 // Hebrew. The wording avoids gendered forms where Hebrew allows: plural imperatives ("שמרו"), the first
 // person future for answers ("אגיע") and "you" in the plural ("שלכם"). Where a word has to be gendered it uses
 // the slash form ("מאמן/ת"). Counted texts have ".one" and ".other" (a "one" may drop the number: "מקום אחד").
-// "brand.slogan" stays English on purpose: it is the brand's own line.
+// "brand.slogan" and "settings.poweredBy" stay English on purpose: they are the brand's own lines.
 export const he: Dictionary = {
   "common.cantReach": "אין חיבור לשרת.",
   "common.wentWrong": "משהו השתבש. נסו שוב.",
   "common.tryAgain": "נסו שוב",
   "common.cancel": "ביטול",
   "common.cancelled": "בוטל",
-  "common.system": "מערכת",
   "rsvp.going": "אגיע",
   "rsvp.maybe": "אולי",
   "rsvp.notGoing": "לא אגיע",
@@ -41,8 +40,7 @@ export const he: Dictionary = {
   "settings.preferences": "העדפות",
   "settings.account": "חשבון",
   "settings.switch": "מעבר לסטודיו אחר",
-  "settings.languageSystem": "מערכת ({name})",
-  "settings.poweredBy": "מבית Aretigo",
+  "settings.poweredBy": "Powered by Aretigo",
   "brand.slogan": "Excellence in Motion",
   "settings.mondayStart": "השבוע מתחיל ביום שני",
   "account.appearance": "מראה",
@@ -387,7 +385,7 @@ export const he: Dictionary = {
   "owner.attention": "דורש תשומת לב",
   "owner.allFine": "שום דבר לא דורש תשומת לב השבוע.",
   "owner.full": "מלא, יש המתנה",
-  "owner.few": "מספר מאשרי ההגעה נמוך",
+  "owner.few": "מעט מגיעים",
   "owner.week": "השבוע",
   "owner.classes": "שיעורים",
   "owner.going": "מגיעים",

@@ -9,6 +9,8 @@ in a database stay until it is reset.
 """
 
 import asyncio
+from datetime import datetime, time
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
@@ -16,8 +18,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_engine
 from app.groups import STARTER_GROUP
-from app.models import Group, Membership, Participant, Tenant, User
+from app.models import ClassSeries, ClassType, Group, Membership, Participant, Tenant, User
 from app.security import hash_password
+from app.series import generate_sessions
 
 PILOT_TENANT = {
     "name": "Pilot Studio",
@@ -134,6 +137,72 @@ async def seed_demo(session: AsyncSession) -> None:
     await _seed_studio(session, DEMO_TENANT, DEMO_PEOPLE)
 
 
+HEBREW_TENANT = {
+    "name": "סטודיו שלום",
+    "slug": "studio-shalom",
+    "timezone": "Asia/Jerusalem",
+    "modules": [],
+}
+HEBREW_PEOPLE = [
+    ("owner3@example.com", "נועה כהן", "owner"),
+    ("coach3@example.com", "דניאל לוי", "coach"),
+    ("member3@example.com", "מיכל ברק", "member"),
+]
+# (name, colour, description, weekday 0=Mon, start, minutes)
+HEBREW_CLASSES = [
+    (
+        "יוגה בוקר",
+        "green",
+        "שיעור יוגה עדין להתחלת היום. מתאים לכולם, אפשר להביא מזרן.",
+        6,
+        time(7, 0),
+        60,
+    ),
+    ("פילאטיס", "purple", "חיזוק שרירי הליבה ושיפור היציבה.", 1, time(18, 0), 50),
+    (
+        "אימון כוח",
+        "orange",
+        "אימון מעגלי עם משקולות. נא להגיע עם מגבת ובקבוק מים.",
+        2,
+        time(19, 30),
+        45,
+    ),
+    ("מתיחות וגמישות", "blue", None, 3, time(8, 30), 40),
+]
+
+
+async def seed_hebrew(session: AsyncSession) -> None:
+    """A studio whose name, people, groups and classes are all in Hebrew. Safe to repeat."""
+    await _seed_studio(session, HEBREW_TENANT, HEBREW_PEOPLE)
+    tenant_id = await session.scalar(select(Tenant.id).where(Tenant.slug == HEBREW_TENANT["slug"]))
+    await session.execute(
+        Group.__table__.update().where(Group.tenant_id == tenant_id).values(name="מבוגרים")
+    )
+    coach_id = await session.scalar(select(User.id).where(User.email == "coach3@example.com"))
+    for name, colour, description, weekday, start, minutes in HEBREW_CLASSES:
+        if await session.scalar(
+            select(ClassType.id).where(ClassType.tenant_id == tenant_id, ClassType.name == name)
+        ):
+            continue  # already seeded
+        class_type = ClassType(
+            tenant_id=tenant_id, name=name, colour=colour, description=description
+        )
+        session.add(class_type)
+        await session.flush()
+        series = ClassSeries(
+            tenant_id=tenant_id,
+            class_type_id=class_type.id,
+            coach_id=coach_id,
+            weekday=weekday,
+            start_time=start,
+            duration_minutes=minutes,
+            first_date=datetime.now(ZoneInfo("Asia/Jerusalem")).date(),
+        )
+        session.add(series)
+        await session.flush()
+        await generate_sessions(session, series)
+
+
 # --- END DEV DEMO DATA ---
 
 
@@ -142,6 +211,7 @@ async def main() -> None:
     async with AsyncSession(get_engine()) as session, session.begin():
         await seed(session)
         await seed_demo(session)  # DEV DEMO
+        await seed_hebrew(session)  # DEV DEMO
     await get_engine().dispose()
     print(f"Seeded {PILOT_TENANT['slug']} (safe to run again).")
 

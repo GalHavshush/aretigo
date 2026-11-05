@@ -2,41 +2,40 @@ import { getLocales } from "expo-localization";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { matchDirection } from "./direction";
-import { loadChoice, resolveLanguage, saveChoice, type LanguageChoice } from "./language";
-import { isRtl, makeTranslator, type Translator } from "./translate";
+import { loadChoice, saveChoice } from "./language";
+import { isRtl, makeTranslator, type Language, type Translator } from "./translate";
 
 type Value = {
-  choice: LanguageChoice;
+  language: Language;
   t: Translator;
   // false until the saved choice has been read, so the first frame is not in the wrong language
   loaded: boolean;
-  setChoice: (c: LanguageChoice) => void;
+  setLanguage: (l: Language) => void;
 };
 
 const Context = createContext<Value | null>(null);
 
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [choice, setState] = useState<LanguageChoice>("system");
+  const [language, setState] = useState<Language>("en");
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    loadChoice()
+    loadChoice(getLocales().map((l) => l.languageCode))
       .then(setState)
       .finally(() => setLoaded(true));
   }, []);
 
-  const setChoice = useCallback((c: LanguageChoice) => {
-    setState(c);
-    void saveChoice(c);
+  const setLanguage = useCallback((l: Language) => {
+    setState(l);
+    void saveChoice(l);
   }, []);
 
-  const language = resolveLanguage(choice, getLocales().map((l) => l.languageCode));
   // Once the saved choice is known, make the layout direction match it (a restart when it does not).
   useEffect(() => {
     if (loaded) void matchDirection(isRtl(language));
   }, [loaded, language]);
 
-  const value = useMemo(() => ({ choice, t: makeTranslator(language), loaded, setChoice }), [choice, language, loaded, setChoice]);
+  const value = useMemo(() => ({ language, t: makeTranslator(language), loaded, setLanguage }), [language, loaded, setLanguage]);
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 

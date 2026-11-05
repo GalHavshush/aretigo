@@ -7,7 +7,6 @@ export const en = {
   "common.tryAgain": "Try again",
   "common.cancel": "Cancel",
   "common.cancelled": "Cancelled",
-  "common.system": "System",
 
   "rsvp.going": "Going",
   "rsvp.maybe": "Maybe",
@@ -45,7 +44,6 @@ export const en = {
   "settings.preferences": "Preferences",
   "settings.account": "Account",
   "settings.switch": "Switch",
-  "settings.languageSystem": "System ({name})",
   "settings.poweredBy": "Powered by Aretigo",
   "brand.slogan": "Excellence in Motion",
   "settings.mondayStart": "Week starts on Monday",
