@@ -110,7 +110,7 @@ The coaching core, the Expo app (schedule, booking, attendance, reports, timelin
 
 ```
 .github/workflows/ci.yml     CI: ruff + pytest for the API, tsc for the app, on every push and pull request
-docker-compose.yml           local Postgres (port 5434)
+docker-compose.yml           local Postgres (port 5434) and Mailpit, a fake mail server (SMTP 1025, inbox at http://localhost:8025)
 app/                         Expo (React Native, TypeScript) client
 ├── src/app/                 screens (expo-router: one file = one route): _layout (provider + guarded routes), login, select-studio (shown when no studio is chosen), (tabs)/ (the main places under a floating tab bar: home (the first page by role: a member's answers, next classes and latest coach note; a coach's next class with who is coming, the rest of today and the reports to write), index (the schedule), reports (staff: the reports to write and the written ones), timeline ("My classes": this month in two numbers, then your upcoming and past classes; for anyone with a participant) and settings (the user card, the studio's lists with counts, appearance, language, week start and the way out)), session/[id] (one session: plans, edit, cancel, delete, and a link to its weekly class), session/new (create a class: type, day, time, length, seats; an owner can switch on "Repeat every week" to make a weekly class, with an optional end date from a date picker), session/edit/[id] (edit a class: day, time, length, seats, preview), session/report/[id] (the class report form), session/summary/[id] (a finished class as its member sees it: the summary and the notes shared with them), groups/index (an owner's list of the studio's groups; a sheet adds, renames and deletes one), class-types/index and class-types/[id] (an owner's list of class types as list rows with how people join and how many weekly classes use each, an Archived group with Restore, and the form to create, rename, describe ("What members see"), colour or archive one), series/index (an owner's list of weekly classes: class, day and time, coach, dates, and the button that opens New class with Repeat every week on), series/[id] (one weekly class: its rule, the classes coming up with who is going, fill the next 4 weeks, end, delete) and series/edit/[id] (change its coach, start time, length and seats, with a live "What changes" box that says how many coming classes follow and which stay), timeline/[id] (someone else's history, above the tabs)
 ├── src/settings/            rows.ts (what the Settings rows say: the language line and the studio counts), with a Jest test
@@ -146,9 +146,10 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── export_openapi.py    writes the API's OpenAPI schema to a file (python -m app.export_openapi; used by the app's npm run gen:api)
 │   ├── text.py              rules shared by every stored free-text field (no NUL characters)
 │   ├── deletion.py          what deleting an account erases, anonymizes and keeps (the policy, in one place)
-│   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET)
+│   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET, and the mail settings SMTP_HOST, SMTP_PORT, EMAIL_FROM, which default to Mailpit)
 │   ├── db.py                async engine and the per-request session dependency
 │   ├── models.py            SQLAlchemy models: User, Tenant, Membership, ClassType, Participant, ClassSeries, ClassSession, Rsvp, ClassReport, ParticipantNote, RefreshToken
+│   ├── mailer.py            sending email: a `Mailer` interface behind a FastAPI dependency (`get_mailer`) and an SMTP implementation; a failed send raises
 │   ├── security.py          password hashing (argon2), access tokens (JWT), refresh-token generation and hashing
 │   └── seed.py              creates the pilot studio, its people and their participants, plus marked demo studios (a second English one and a Hebrew one with classes) (python -m app.seed)
 ├── scripts/
@@ -158,7 +159,7 @@ api/                         FastAPI backend (Python, managed with uv)
 │   └── versions/            one file per schema change
 ├── tests/
 │   ├── conftest.py          test database, migrated_db, client, real-commit and two-studio fixtures
-│   └── test_*.py            config, health, migrations, users, tenants, memberships, seed, security, auth, deps, me, refresh_tokens, logout, refresh, token_families, reuse_detection, tenant_ctx, tenant_isolation, class_types, participants, sessions, rsvps, attendance, modules, capacity, waitlist, booking_race (concurrency and the session row lock), same_studio_links, reports, notes (incl. sharing), report_summaries, report_queue, timeline, series, series_generation, series_edit, series_end, series_races (edit, extend, end and delete against requests in flight), session_delete, series_delete, account_deletion, nul_characters, seed_demo, session_detail, openapi_snapshot, docs
+│   └── test_*.py            config, health, mailer, migrations, users, tenants, memberships, seed, security, auth, deps, me, refresh_tokens, logout, refresh, token_families, reuse_detection, tenant_ctx, tenant_isolation, class_types, participants, sessions, rsvps, attendance, modules, capacity, waitlist, booking_race (concurrency and the session row lock), same_studio_links, reports, notes (incl. sharing), report_summaries, report_queue, timeline, series, series_generation, series_edit, series_end, series_races (edit, extend, end and delete against requests in flight), session_delete, series_delete, account_deletion, nul_characters, seed_demo, session_detail, openapi_snapshot, docs
 ├── alembic.ini
 ├── pyproject.toml           dependencies and tool settings
 └── .env.example             template for api/.env
@@ -173,7 +174,7 @@ api/                         FastAPI backend (Python, managed with uv)
 
 ## Database commands (run at the repo root)
 ```bash
-docker compose up -d   # start Postgres on 127.0.0.1:5434 (data kept in a volume)
+docker compose up -d   # start Postgres on 127.0.0.1:5434 (data kept in a volume) and Mailpit (inbox at http://localhost:8025)
 docker compose down    # stop it (add -v to also delete the data)
 ```
 
