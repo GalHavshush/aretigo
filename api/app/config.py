@@ -14,6 +14,9 @@ class Settings(BaseSettings):
     smtp_host: str = "localhost"
     smtp_port: int = 1025
     email_from: str = "Aretigo <no-reply@aretigo.local>"
+    # Where the link in an invite email opens: the app's own address (a deep link) by default.
+    # The token is added as `?token=...`; point this at a web page instead if one is ever needed.
+    invite_link_base: str = "aretigo://invite"
 
 
 @lru_cache
