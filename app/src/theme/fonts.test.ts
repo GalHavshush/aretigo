@@ -1,4 +1,4 @@
-import { familyFor, fontLanguage, lineHeightFor } from "./fonts";
+import { familyFor, fontLanguage, letterSpacingFor, lineHeightFor } from "./fonts";
 
 test("English keeps its fonts", () => {
   expect(familyFor("Figtree_700Bold", "en")).toBe("Figtree_700Bold");
@@ -32,4 +32,10 @@ test("in the Hebrew app only text with Hebrew letters is set in the Hebrew font"
   expect(fontLanguage("he", "היי Maya")).toBe("he");
   expect(fontLanguage("he", null)).toBe("he"); // unknown content follows the app
   expect(fontLanguage("en", "שיעור")).toBe("en");
+});
+
+test("Hebrew is never letter-spaced, English keeps its spacing", () => {
+  expect(letterSpacingFor(1, "he")).toBe(0);
+  expect(letterSpacingFor(1, "en")).toBe(1);
+  expect(letterSpacingFor(undefined, "en")).toBeUndefined();
 });

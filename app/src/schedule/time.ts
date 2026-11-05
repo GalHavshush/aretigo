@@ -121,9 +121,12 @@ export const dateFormat = (instant: number, timeZone: string, locale: string) =>
 
 /** "Tue 3 Nov, 01:00-02:00", or with both dates when the session ends on another studio day. */
 export function formatRange(start: number, end: number, timeZone: string, locale: string): string {
-  const from = `${dateFormat(start, timeZone, locale)}, ${formatTime(start, timeZone, locale)}`;
+  const date = dateFormat(start, timeZone, locale);
+  const from = `${date}, ${formatTime(start, timeZone, locale)}`;
   if (dayKey(start, timeZone) === dayKey(end, timeZone)) {
-    return `${from}\u2013${formatTime(end, timeZone, locale)}`;
+    const times = `${formatTime(start, timeZone, locale)}\u2013${formatTime(end, timeZone, locale)}`;
+    // in Hebrew the times keep their own left-to-right order (08:30-09:10), isolated from the right-to-left line
+    return /^he/.test(locale) ? `${date}, \u2066${times}\u2069` : `${date}, ${times}`;
   }
   return `${from} \u2013 ${dateFormat(end, timeZone, locale)}, ${formatTime(end, timeZone, locale)}`;
 }

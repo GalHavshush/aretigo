@@ -27,5 +27,8 @@ export const lineHeightFor = (fontSize: number, lineHeight: number, language: La
  * English text (a class name, a note) keeps the English faces, as in the English app. Text we cannot read
  * (several children, not a plain string) follows the app language.
  */
+/** Letter spacing for the small capitals: Hebrew is never spaced out, it only breaks up the words. */
+export const letterSpacingFor = (spacing: number | undefined, face: Language): number | undefined => (face === "he" ? 0 : spacing);
+
 export const fontLanguage = (language: Language, text: string | null): Language =>
   language === "he" && text !== null && !HAS_RTL_LETTERS.test(text) ? "en" : language;

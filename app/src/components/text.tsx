@@ -2,7 +2,7 @@ import { I18nManager, Text as RNText, type TextProps } from "react-native";
 
 import { textDirection } from "@/i18n/translate";
 import { useT } from "@/i18n/use-language";
-import { familyFor, fontLanguage, lineHeightFor } from "@/theme/fonts";
+import { familyFor, fontLanguage, letterSpacingFor, lineHeightFor } from "@/theme/fonts";
 import { type ColorName, type TypeName, type } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
@@ -21,5 +21,5 @@ export function Text({ variant = "body", color = "text", content = false, style,
   const lineHeight = lineHeightFor(look.fontSize, look.lineHeight, face);
   // physical alignment by the text's own direction; React Native swaps left and right in a right-to-left layout
   const own = content && text !== null ? textDirection(text) : null;
-  return <RNText {...rest} style={[look, { color: colors[color], fontFamily: family, lineHeight, writingDirection: own ?? "auto", ...(own && { textAlign: (own === "ltr") === I18nManager.isRTL ? "right" : "left" }) }, style]} />;
+  return <RNText {...rest} style={[look, { color: colors[color], fontFamily: family, lineHeight, letterSpacing: letterSpacingFor(look.letterSpacing, face), writingDirection: own ?? "auto", ...(own && { textAlign: (own === "ltr") === I18nManager.isRTL ? "right" : "left" }) }, style]} />;
 }
