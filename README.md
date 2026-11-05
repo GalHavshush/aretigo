@@ -103,7 +103,7 @@ The suite has about 465 tests and runs in CI against a real Postgres, never mock
 
 ## Roadmap
 
-Milestone 1 (the coaching core, above) is complete. Next: an Expo / React Native app using a TypeScript client generated from the OpenAPI schema, then the studio-facing features (timezone-aware schedules, push notifications, invitations, Sign in with Apple and Google, and store submission requirements such as in-app account deletion).
+The coaching core, the Expo app (schedule, booking, attendance, reports, timelines, weekly classes, groups, Hebrew and right-to-left) and the studio screens are built. Next, in order: finish the app (email, invitations and password reset, a People screen, studio settings, scheduled work and push notifications), then deploy it (first on a local Linux server, with HTTPS, backups and the store builds), then turn it into a product (a move to real hosting once there is a first studio).
 
 <details>
 <summary><b>Project structure</b></summary>
