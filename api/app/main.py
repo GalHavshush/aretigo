@@ -14,6 +14,7 @@ from app.db import get_session
 from app.groups import router as groups_router
 from app.invites import router as invites_router
 from app.me import router as me_router
+from app.members import router as members_router
 from app.participants import router as participants_router
 from app.password_reset import router as password_reset_router
 from app.report_queue import router as report_queue_router
@@ -40,6 +41,7 @@ app.include_router(report_queue_router)  # the classes whose report a coach can 
 app.include_router(staff_router)  # who can teach: the owner's coach picker
 app.include_router(invites_router)  # inviting people by email
 app.include_router(password_reset_router)  # forgotten passwords, by email
+app.include_router(members_router)  # who is in the studio, and their roles
 app.include_router(participants_router)  # what the studio knows about a participant
 app.include_router(timeline_router)  # a participant's history, class by class
 
