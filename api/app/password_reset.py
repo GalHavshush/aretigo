@@ -1,4 +1,5 @@
-"""Forgotten passwords (step 51). This file: asking for a reset link (51a).
+"""Forgotten passwords (step 51). This file: asking for a reset link (51a) and choosing the new
+password with it (51b).
 
 The request answers the same `202` whoever asks and whatever the email is, so nobody can use it
 to find out which emails have an account. The one-time link goes to the email's inbox only.
@@ -9,17 +10,20 @@ import smtplib
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import lock_user, revoke_all_families
 from app.config import get_settings
 from app.db import get_session
 from app.mailer import Email, MailerDep
 from app.models import PasswordReset, User
-from app.security import generate_refresh_token, hash_refresh_token
+from app.password_rules import password_problem
+from app.security import generate_refresh_token, hash_password, hash_refresh_token
 
 logger = logging.getLogger(__name__)
 
@@ -112,3 +116,50 @@ async def request_reset(
         return Response(status_code=202)
     await session.commit()
     return Response(status_code=202)
+
+
+class ConfirmIn(BaseModel):
+    token: str
+    password: str
+
+
+@router.post("/confirm", status_code=204)
+async def confirm_reset(
+    body: ConfirmIn, session: Annotated[AsyncSession, Depends(get_session)]
+) -> Response:
+    """Choose a new password with the link from the email. No login: the one-time token is the
+    credential.
+
+    A token that is unknown, expired, already used or replaced by a newer link is the same
+    `404 reset_not_found`, and so is one whose account has been deleted since. A password that
+    breaks the rules is `422` with the code (`password_too_short`, `password_too_long`,
+    `password_needs_lowercase`, `password_needs_uppercase`, `password_needs_digit`,
+    `password_needs_symbol`) and the link still works for another try. On success the password is
+    replaced, the link is used up and every login of the account is ended (all devices), in one
+    transaction. The person is not logged in: they sign in with the new password.
+    """
+    # Locked: two requests with one link take turns, so the second finds it used.
+    reset = await session.scalar(
+        select(PasswordReset)
+        .where(PasswordReset.token_hash == hash_refresh_token(body.token))
+        .with_for_update()
+    )
+    now = datetime.now(UTC)
+    if reset is None or reset.used_at is not None or reset.expires_at <= now:
+        raise HTTPException(status_code=404, detail="reset_not_found")
+    user = await session.get(User, reset.user_id)
+    if user.deleted_at is not None or user.password_hash is None:
+        raise HTTPException(status_code=404, detail="reset_not_found")
+    if problem := password_problem(body.password):
+        raise HTTPException(status_code=422, detail=problem)
+
+    # In a thread: argon2 is deliberately slow and would block every other request.
+    new_hash = await run_in_threadpool(hash_password, body.password)
+    # The user lock makes refreshes and logins in flight take turns with this: a login that
+    # checked the old password waits here, then sees the new hash and is refused (see `login`).
+    await lock_user(session, user.id)
+    user.password_hash = new_hash
+    reset.used_at = now
+    await revoke_all_families(session, user.id, now)
+    await session.commit()
+    return Response(status_code=204)

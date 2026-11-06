@@ -83,6 +83,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/password-reset/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Reset
+         * @description Choose a new password with the link from the email. No login: the one-time token is the
+         *     credential.
+         *
+         *     A token that is unknown, expired, already used or replaced by a newer link is the same
+         *     `404 reset_not_found`, and so is one whose account has been deleted since. A password that
+         *     breaks the rules is `422` with the code (`password_too_short`, `password_too_long`,
+         *     `password_needs_lowercase`, `password_needs_uppercase`, `password_needs_digit`,
+         *     `password_needs_symbol`) and the link still works for another try. On success the password is
+         *     replaced, the link is used up and every login of the account is ended (all devices), in one
+         *     transaction. The person is not logged in: they sign in with the new password.
+         */
+        post: operations["confirm_reset_auth_password_reset_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/password-reset/request": {
         parameters: {
             query?: never;
@@ -1131,6 +1160,13 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ConfirmIn */
+        ConfirmIn: {
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+        };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
             /** Password */
@@ -2173,6 +2209,37 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["LogoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_reset_auth_password_reset_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConfirmIn"];
             };
         };
         responses: {

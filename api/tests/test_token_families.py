@@ -71,14 +71,19 @@ async def test_refresh_waits_while_the_user_lock_is_held(
     assert (await asyncio.wait_for(refresh, timeout=5)).status_code == 200
 
 
-async def test_the_user_lock_does_not_block_a_login(real_client, committed_engine):
+async def test_a_login_waits_for_the_user_lock_and_then_goes_through(
+    real_client, committed_engine, wait_for_lock_wait
+):
     token = await login(real_client)
     user_id, _ = await owner_of(committed_engine, token)
 
     async with AsyncSession(committed_engine) as other_operation:
         await lock_user(other_operation, user_id)
-        # A login inserts a row that references the user. FOR NO KEY UPDATE lets that through;
-        # a plain FOR UPDATE would make this hang until the timeout.
-        again = await asyncio.wait_for(login(real_client), timeout=5)
+        # Since step 51b a login takes the lock too, after checking the password, so it cannot
+        # slip past a password reset in flight (tested in test_password_reset_confirm).
+        attempt = asyncio.create_task(login(real_client))
+        await wait_for_lock_wait(committed_engine, request=attempt)
+        assert not attempt.done()
 
+    again = await asyncio.wait_for(attempt, timeout=5)
     assert again != token
