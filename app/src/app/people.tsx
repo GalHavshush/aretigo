@@ -8,32 +8,37 @@ import { Button } from "@/components/button";
 import { InviteSheet } from "@/components/invite-sheet";
 import { ListGroup, ListRow } from "@/components/list-group";
 import { PageHeader } from "@/components/page-header";
+import { PersonSheet } from "@/components/person-sheet";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { useLanguage } from "@/i18n/use-language";
-import { personRow, SEARCH_FROM, searchPeople } from "@/schedule/people";
+import { personRow, SEARCH_FROM, searchPeople, type Member } from "@/schedule/people";
 import { sendInvite } from "@/schedule/use-invite";
 import { useGroups } from "@/schedule/use-groups";
 import { usePeople } from "@/schedule/use-people";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
-// The studio's people with their roles, for owners and coaches. A tap opens that person's timeline.
+// The studio's people with their roles, for owners and coaches. A tap opens that person's timeline; for an
+// owner it opens a sheet to change the role or remove the person.
 export default function PeopleScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { t } = useLanguage();
   const people = usePeople();
-  const { studio } = useSession();
+  const { studio, user } = useSession();
   const groups = useGroups();
   const isOwner = studio?.role === "owner";
   const [inviting, setInviting] = useState(false);
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<Member | null>(null);
 
   const shown = people.status === "ready" ? searchPeople(people.people, query) : [];
+  const timeline = (m: Member) =>
+    m.participant_id ? () => router.push({ pathname: "/timeline/[id]", params: { id: m.participant_id!, name: m.name } }) : undefined;
 
   return (
     <Screen>
@@ -83,15 +88,25 @@ export default function PeopleScreen() {
               <ListRow
                 key={m.user_id}
                 {...personRow(t, m)}
-                onPress={
-                  m.participant_id
-                    ? () => router.push({ pathname: "/timeline/[id]", params: { id: m.participant_id!, name: m.name } })
-                    : undefined
-                }
+                onPress={isOwner ? () => setOpen(m) : timeline(m)}
               />
             ))}
           </ListGroup>
         </ScrollView>
+      )}
+      {open && (
+        <PersonSheet
+          member={open}
+          isMe={open.user_id === user?.id}
+          onRole={(role) => people.changeRole(open.user_id, role)}
+          onRemove={() => people.remove(open.user_id)}
+          onTimeline={() => {
+            const go = timeline(open);
+            setOpen(null);
+            go?.();
+          }}
+          onClose={() => setOpen(null)}
+        />
       )}
       {inviting && groups.status === "ready" && (
         <InviteSheet

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/api/client";
 
 import type { Member } from "./people";
+import { personOutcome, type PersonOutcome } from "./person";
 
 type State = { status: "loading" } | { status: "ready"; people: Member[] } | { status: "error" };
 
@@ -33,5 +34,31 @@ export function usePeople() {
     };
   }, []);
 
-  return { ...state, retry: load };
+  // The server judges (the only owner, a coach with classes); the list is reloaded from its answer, also
+  // when the person is already gone, so the screen shows what is now true.
+  const act = useCallback(
+    async (call: () => Promise<{ error?: unknown; response: Response }>): Promise<PersonOutcome> => {
+      try {
+        const { error, response } = await call();
+        const outcome = response.ok ? "ok" : personOutcome(response.status, (error as { detail?: unknown } | undefined)?.detail);
+        if (outcome === "ok" || outcome === "gone") {
+          const data = await fetchPeople();
+          if (data) setState({ status: "ready", people: data });
+        }
+        return outcome;
+      } catch {
+        return "unreachable";
+      }
+    },
+    [],
+  );
+  const path = (id: string) => ({ params: { path: { user_id: id } } });
+
+  return {
+    ...state,
+    retry: load,
+    changeRole: (id: string, role: Member["role"]) =>
+      act(() => api.PUT("/members/{user_id}/role", { ...path(id), body: { role: role as "owner" | "coach" | "member" } })),
+    remove: (id: string) => act(() => api.DELETE("/members/{user_id}", path(id))),
+  };
 }
