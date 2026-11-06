@@ -341,6 +341,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/invites/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview Invite
+         * @description What an invite link is for: the studio, the role, the email and whether that email already
+         *     has an account. No login; the token is the credential, and a token that is unknown, expired or
+         *     already used is `404 invite_not_found`. Read-only: nothing is changed.
+         *
+         *     A POST with the token in the body, not a GET with it in the URL: URLs end up in access logs and
+         *     browser history, bodies do not.
+         */
+        post: operations["preview_invite_invites_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me": {
         parameters: {
             query?: never;
@@ -1321,6 +1346,25 @@ export interface components {
             id: string;
             /** Name */
             name: string;
+        };
+        /** PreviewIn */
+        PreviewIn: {
+            /** Token */
+            token: string;
+        };
+        /**
+         * PreviewOut
+         * @description What the app needs to show before the person types anything. Never the token or its hash.
+         */
+        PreviewOut: {
+            /** Email */
+            email: string;
+            /** Has Account */
+            has_account: boolean;
+            /** Role */
+            role: string;
+            /** Studio Name */
+            studio_name: string;
         };
         /** Queue */
         Queue: {
@@ -2531,6 +2575,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    preview_invite_invites_preview_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PreviewIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PreviewOut"];
                 };
             };
             /** @description Validation Error */
