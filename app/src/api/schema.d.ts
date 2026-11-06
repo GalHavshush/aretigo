@@ -474,6 +474,35 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove Member
+         * @description Remove someone from this studio. Owner only. They are treated as a deleted user here and
+         *     nowhere else: the coaching notes about them are erased, their upcoming bookings cancelled (the
+         *     waitlist moves up), their participant is renamed "Deleted user" and detached from the account
+         *     (past attendance and class reports stay, anonymously) and their membership goes. Their account
+         *     and their other studios are untouched. A new invite later starts them as a new participant.
+         *
+         *     Someone who is not a member of this studio is `404 member_not_found`. You cannot remove
+         *     yourself (`409 cannot_remove_yourself`). The only owner cannot be removed (`409 last_owner`),
+         *     which only comes up when two owners remove each other at the same moment. A coach with an
+         *     upcoming class or a running series is `409 coach_has_upcoming_classes`.
+         */
+        delete: operations["remove_member_members__user_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/members/{user_id}/role": {
         parameters: {
             query?: never;
@@ -517,10 +546,9 @@ export interface paths {
          *     characters, not wildcards. An empty `q` lists the first names alphabetically, so a picker has
          *     something to show. At most `limit` results (default 20, at most 50): narrow `q` to find
          *     someone else, there is no next page. Only this studio's participants, by name and never email.
-         *     A deleted account (its participant is renamed "Deleted user") is left out; a participant
-         *     without an account (a kid, step 47) is kept.
-         *     ponytail: anyone with a participant row is searchable, member or not; filter by membership
-         *     when members can be removed (step 50b).
+         *     A deleted account (its participant is renamed "Deleted user") is left out, and so is someone
+         *     an owner removed from the studio (step 52b); a participant without an account (a kid,
+         *     step 47) is kept.
          */
         get: operations["search_participants_participants_get"];
         put?: never;
@@ -2897,6 +2925,37 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MemberOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_member_members__user_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {

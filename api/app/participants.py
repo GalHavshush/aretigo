@@ -120,16 +120,19 @@ async def search_participants(
     characters, not wildcards. An empty `q` lists the first names alphabetically, so a picker has
     something to show. At most `limit` results (default 20, at most 50): narrow `q` to find
     someone else, there is no next page. Only this studio's participants, by name and never email.
-    A deleted account (its participant is renamed "Deleted user") is left out; a participant
-    without an account (a kid, step 47) is kept.
-    ponytail: anyone with a participant row is searchable, member or not; filter by membership
-    when members can be removed (step 50b).
+    A deleted account (its participant is renamed "Deleted user") is left out, and so is someone
+    an owner removed from the studio (step 52b); a participant without an account (a kid,
+    step 47) is kept.
     """
     hits = (
         select(Participant.id, Participant.name, Participant.group_id)
         # Outer join: someone without an account has no user row, so `deleted_at` is NULL and they stay.
         .outerjoin(User, User.id == Participant.user_id)
-        .where(Participant.tenant_id == ctx.tenant_id, User.deleted_at.is_(None))
+        .where(
+            Participant.tenant_id == ctx.tenant_id,
+            User.deleted_at.is_(None),
+            Participant.removed_at.is_(None),
+        )
         .order_by(Participant.name, Participant.id)
         .limit(limit)
     )

@@ -94,6 +94,10 @@ async def _change_role(client, headers):
     )
 
 
+async def _remove_member(client, headers):
+    return await client.delete(f"/members/{uuid.uuid4()}", headers=headers)
+
+
 async def _list_series(client, headers):
     return await client.get("/series", headers=headers)
 
@@ -221,6 +225,7 @@ TENANT_SCOPED_ENDPOINTS: dict[tuple[str, str], object] = {
     ("POST", "/invites"): _create_invite,
     ("GET", "/members"): _list_members,
     ("PUT", "/members/{user_id}/role"): _change_role,
+    ("DELETE", "/members/{user_id}"): _remove_member,
     ("PUT", "/groups/{group_id}"): _rename_group,
     ("DELETE", "/groups/{group_id}"): _delete_group,
     ("PUT", "/participants/{participant_id}/group"): _set_group,
