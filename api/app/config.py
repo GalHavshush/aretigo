@@ -17,6 +17,8 @@ class Settings(BaseSettings):
     # Where the link in an invite email opens: the app's own address (a deep link) by default.
     # The token is added as `?token=...`; point this at a web page instead if one is ever needed.
     invite_link_base: str = "aretigo://invite"
+    # Same idea for the password-reset email; the token is added as `?token=...`.
+    reset_link_base: str = "aretigo://reset-password"
 
 
 @lru_cache
