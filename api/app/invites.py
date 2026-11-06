@@ -165,6 +165,17 @@ async def create_invite(
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), NoNul]
 
 
+async def usable_invite(session: AsyncSession, token: str, lock: bool = False) -> Invite:
+    """The pending, unexpired invite a token belongs to, or `404 invite_not_found`. A token that is
+    unknown, expired or already used is the same answer, so nobody can tell which tokens exist.
+    `lock` holds the row until the transaction ends, so two requests for one link take turns."""
+    query = select(Invite).where(Invite.token_hash == hash_refresh_token(token))
+    invite = await session.scalar(query.with_for_update() if lock else query)
+    if invite is None or invite.accepted_at is not None or invite.expires_at <= datetime.now(UTC):
+        raise HTTPException(status_code=404, detail="invite_not_found")
+    return invite
+
+
 class AcceptIn(BaseModel):
     token: str
     password: str
@@ -186,13 +197,8 @@ async def accept_invite(
     Either way the person joins the studio in the invited role and group and gets login tokens.
     """
     # Locked: two requests with the same link take turns, so the second one sees it used.
-    invite = await session.scalar(
-        select(Invite).where(Invite.token_hash == hash_refresh_token(body.token)).with_for_update()
-    )
+    invite = await usable_invite(session, body.token, lock=True)
     now = datetime.now(UTC)
-    if invite is None or invite.accepted_at is not None or invite.expires_at <= now:
-        raise HTTPException(status_code=404, detail="invite_not_found")
-
     tenant = await session.get(Tenant, invite.tenant_id)
     user = await session.scalar(select(User).where(User.email == invite.email))
     if user is None:
@@ -247,3 +253,38 @@ async def accept_invite(
     refresh_token = await issue_refresh_token(session, user.id)
     await session.commit()
     return TokenResponse(access_token=access_token, refresh_token=refresh_token)
+
+
+class PreviewIn(BaseModel):
+    token: str
+
+
+class PreviewOut(BaseModel):
+    """What the app needs to show before the person types anything. Never the token or its hash."""
+
+    email: str
+    studio_name: str
+    role: str
+    # True: ask for the account's current password. False: ask for a name and a new password.
+    has_account: bool
+
+
+@router.post("/preview")
+async def preview_invite(
+    body: PreviewIn, session: Annotated[AsyncSession, Depends(get_session)]
+) -> PreviewOut:
+    """What an invite link is for: the studio, the role, the email and whether that email already
+    has an account. No login; the token is the credential, and a token that is unknown, expired or
+    already used is `404 invite_not_found`. Read-only: nothing is changed.
+
+    A POST with the token in the body, not a GET with it in the URL: URLs end up in access logs and
+    browser history, bodies do not.
+    """
+    invite = await usable_invite(session, body.token)
+    studio_name = await session.scalar(select(Tenant.name).where(Tenant.id == invite.tenant_id))
+    has_account = (
+        await session.scalar(select(User.id).where(User.email == invite.email)) is not None
+    )
+    return PreviewOut(
+        email=invite.email, studio_name=studio_name, role=invite.role, has_account=has_account
+    )

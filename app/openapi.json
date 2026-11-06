@@ -809,6 +809,48 @@
         "title": "ParticipantHit",
         "type": "object"
       },
+      "PreviewIn": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "PreviewIn",
+        "type": "object"
+      },
+      "PreviewOut": {
+        "description": "What the app needs to show before the person types anything. Never the token or its hash.",
+        "properties": {
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "has_account": {
+            "title": "Has Account",
+            "type": "boolean"
+          },
+          "role": {
+            "title": "Role",
+            "type": "string"
+          },
+          "studio_name": {
+            "title": "Studio Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "studio_name",
+          "role",
+          "has_account"
+        ],
+        "title": "PreviewOut",
+        "type": "object"
+      },
       "Queue": {
         "properties": {
           "has_earlier": {
@@ -3321,6 +3363,48 @@
           }
         },
         "summary": "Accept Invite",
+        "tags": [
+          "invites"
+        ]
+      }
+    },
+    "/invites/preview": {
+      "post": {
+        "description": "What an invite link is for: the studio, the role, the email and whether that email already\nhas an account. No login; the token is the credential, and a token that is unknown, expired or\nalready used is `404 invite_not_found`. Read-only: nothing is changed.\n\nA POST with the token in the body, not a GET with it in the URL: URLs end up in access logs and\nbrowser history, bodies do not.",
+        "operationId": "preview_invite_invites_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PreviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreviewOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Invite",
         "tags": [
           "invites"
         ]
