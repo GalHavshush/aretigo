@@ -77,6 +77,11 @@ export default function Settings() {
         )}
 
         {studio?.role === "owner" && <StudioRows />}
+        {studio?.role === "coach" && (
+          <ListGroup title={t("settings.studio")}>
+            <PeopleRow />
+          </ListGroup>
+        )}
 
         <ListGroup title={t("settings.preferences")}>
           <ListRow
@@ -140,6 +145,12 @@ export default function Settings() {
 }
 
 // The owner's two lists, with how many each holds. Its own component, so the lists load only for owners.
+function PeopleRow() {
+  const router = useRouter();
+  const { t } = useLanguage();
+  return <ListRow label={t("settings.people")} onPress={() => router.push("/people")} />;
+}
+
 function StudioRows() {
   const router = useRouter();
   const { t } = useLanguage();
@@ -148,6 +159,7 @@ function StudioRows() {
   const groups = useGroups();
   return (
     <ListGroup title={t("settings.studio")}>
+      <PeopleRow />
       <ListRow
         label={t("settings.classTypes")}
         value={counts ? String(counts.types) : ""}
