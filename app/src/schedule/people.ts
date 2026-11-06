@@ -11,3 +11,16 @@ export const personRow = (t: Translator, m: Member) => ({
   value: roleLabel(t, m.role),
   note: m.email ?? undefined,
 });
+
+/** The search box appears once the list is long enough to need it. */
+export const SEARCH_FROM = 5;
+
+// Lower case and without accents, so "jose" finds "José".
+const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
+/** People whose name, or email (only owners are sent one), contains what was typed. Empty search: everyone. */
+export function searchPeople(people: Member[], query: string): Member[] {
+  const wanted = plain(query.trim());
+  if (wanted === "") return people;
+  return people.filter((m) => plain(m.name).includes(wanted) || plain(m.email ?? "").includes(wanted));
+}
