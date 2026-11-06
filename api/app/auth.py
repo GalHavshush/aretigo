@@ -73,10 +73,11 @@ async def find_token_owner(session: AsyncSession, token_hash: str):
 
 
 async def lock_user(session: AsyncSession, user_id: uuid.UUID) -> None:
-    """Make this user's token operations (refresh, logout) take turns until the transaction ends.
+    """Make this user's token operations (refresh, logout, login, password reset) take turns until
+    the transaction ends.
 
     FOR NO KEY UPDATE rather than FOR UPDATE: it does not block inserts that merely reference the
-    user (a login creating a token), but it still conflicts with another such lock. Always take it
+    user (a token being created), but it still conflicts with another such lock. Always take it
     before modifying any token row, so every operation locks in the same order.
     ponytail: one lock per user serializes all of a user's devices; use a per-family lock if
     contention ever matters.
@@ -160,6 +161,15 @@ async def login(
     # block the event loop (every other request) while it runs.
     stored = user.password_hash if user and user.password_hash else DUMMY_HASH
     password_ok = await run_in_threadpool(verify_password, body.password, stored)
+    if user and user.password_hash and password_ok:
+        # The verify took a while. If a password reset committed meanwhile, the password we just
+        # checked is the old one, and it must not start a session after the reset has signed
+        # everyone out. The reset holds this lock until it commits, so wait for it, then compare
+        # with what is stored now (a column read, because `user` is already loaded and would not
+        # be refreshed).
+        await lock_user(session, user.id)
+        current = await session.scalar(select(User.password_hash).where(User.id == user.id))
+        password_ok = current == user.password_hash
 
     # One identical error for unknown email, wrong password and no-password users: no enumeration.
     if not (user and user.password_hash and password_ok):

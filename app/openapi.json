@@ -296,6 +296,24 @@
         "title": "ClassTypeOut",
         "type": "object"
       },
+      "ConfirmIn": {
+        "properties": {
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "ConfirmIn",
+        "type": "object"
+      },
       "DeleteAccountRequest": {
         "properties": {
           "password": {
@@ -2616,6 +2634,41 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/password-reset/confirm": {
+      "post": {
+        "description": "Choose a new password with the link from the email. No login: the one-time token is the\ncredential.\n\nA token that is unknown, expired, already used or replaced by a newer link is the same\n`404 reset_not_found`, and so is one whose account has been deleted since. A password that\nbreaks the rules is `422` with the code (`password_too_short`, `password_too_long`,\n`password_needs_lowercase`, `password_needs_uppercase`, `password_needs_digit`,\n`password_needs_symbol`) and the link still works for another try. On success the password is\nreplaced, the link is used up and every login of the account is ended (all devices), in one\ntransaction. The person is not logged in: they sign in with the new password.",
+        "operationId": "confirm_reset_auth_password_reset_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Reset",
         "tags": [
           "auth"
         ]
