@@ -55,15 +55,22 @@ async def _refuse_if_last_owner(session: AsyncSession, user_id: uuid.UUID) -> No
         raise HTTPException(status_code=409, detail="transfer_ownership_first")
 
 
-async def _leave_upcoming_classes(session: AsyncSession, user_id: uuid.UUID, now: datetime) -> None:
+async def leave_upcoming_classes(
+    session: AsyncSession,
+    user_id: uuid.UUID,
+    now: datetime,
+    tenant_id: uuid.UUID | None = None,
+) -> None:
     """Remove the user's bookings and waitlist places for classes that have not started, and let
     the waitlist in where they held a seat. Past classes keep their rows (the studio's history).
+    With `tenant_id`, only that studio's classes (removal from one studio, step 52b).
 
     Each affected session is locked first, in id order, like every other change to a session's
     bookings (step 27); the user lock is always taken before any session lock, and nothing takes
     them the other way round, so these cannot deadlock.
     """
     mine = select(Participant.id).where(Participant.user_id == user_id)
+    in_studio = [ClassSession.tenant_id == tenant_id] if tenant_id is not None else []
     upcoming = await session.execute(
         select(
             ClassSession.id,
@@ -74,6 +81,7 @@ async def _leave_upcoming_classes(session: AsyncSession, user_id: uuid.UUID, now
         .join(ClassType, ClassType.id == ClassSession.class_type_id)
         .where(
             ClassSession.starts_at > now,
+            *in_studio,
             ClassSession.id.in_(select(Rsvp.session_id).where(Rsvp.participant_id.in_(mine))),
         )
         .order_by(ClassSession.id)
@@ -98,7 +106,7 @@ async def delete_account(session: AsyncSession, user: User) -> None:
     await lock_user(session, user.id)
     await _refuse_if_last_owner(session, user.id)
     await revoke_all_families(session, user.id, now)
-    await _leave_upcoming_classes(session, user.id, now)
+    await leave_upcoming_classes(session, user.id, now)
 
     mine = select(Participant.id).where(Participant.user_id == user.id)
     # Coaching content about the person is erased (the "middle" option of the legal decision).
@@ -115,3 +123,33 @@ async def delete_account(session: AsyncSession, user: User) -> None:
     user.password_hash = None
     user.deleted_at = now
     await session.flush()
+
+
+async def erase_from_studio(
+    session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID
+) -> None:
+    """Treat a person as a deleted user in ONE studio (removal, step 52b; leaving later): the same
+    clean-up as `delete_account`, scoped to this studio, in the caller's transaction.
+
+    - **Erased:** the coaching notes about them, their upcoming bookings and waitlist places here,
+      and their membership.
+    - **Kept, anonymously:** their participant row (renamed, detached from the account, marked
+      removed), so past attendance and class reports keep working. Coming back later (a new invite)
+      makes a new participant: nothing of the old one is reattached.
+    Takes the per-user lock first, like every other change to someone's bookings and tokens.
+    """
+    now = datetime.now(UTC)
+    await lock_user(session, user_id)
+    await leave_upcoming_classes(session, user_id, now, tenant_id)
+    mine = select(Participant.id).where(
+        Participant.tenant_id == tenant_id, Participant.user_id == user_id
+    )
+    await session.execute(delete(ParticipantNote).where(ParticipantNote.participant_id.in_(mine)))
+    await session.execute(
+        update(Participant)
+        .where(Participant.tenant_id == tenant_id, Participant.user_id == user_id)
+        .values(name=DELETED_NAME, user_id=None, removed_at=now)
+    )
+    await session.execute(
+        delete(Membership).where(Membership.tenant_id == tenant_id, Membership.user_id == user_id)
+    )

@@ -187,6 +187,10 @@ class Participant(Base):
     # participant must say which (the seed and the migration use the studio's starter group, the
     # invite flow of step 50 must pick one). An owner can move the person later.
     group_id: Mapped[uuid.UUID]
+    # Set when an owner removed this person from the studio (step 52b): the row is then anonymized
+    # and detached from the account (user_id NULL), and kept only as the studio's history. Search
+    # skips it; without this it would look like a child who has no account.
+    removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ClassSeries(Base):

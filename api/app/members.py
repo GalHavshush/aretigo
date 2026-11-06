@@ -1,12 +1,12 @@
-"""The people of a studio and their roles (step 52a): who they are, and changing a role.
-Removing a member is step 52b."""
+"""The people of a studio and their roles: who they are, changing a role (step 52a) and removing
+someone (step 52b)."""
 
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
 from sqlalchemy import exists, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.attendance import CoachCtx
 from app.class_types import OwnerCtx
 from app.db import get_session
+from app.deletion import erase_from_studio
 from app.models import ClassSeries, ClassSession, Membership, Participant, Tenant, User
 
 router = APIRouter(prefix="/members", tags=["members"])
@@ -91,6 +92,54 @@ async def teaches_upcoming_classes(
     return bool(await session.scalar(select(upcoming_session | running_series)))
 
 
+async def lock_owners(session: AsyncSession, tenant_id: uuid.UUID) -> None:
+    """Lock every owner membership of the studio, in id order, before anything counts owners: two
+    owners changing each other at the same moment then take turns, and the second one counts
+    again after the first has committed."""
+    await session.execute(
+        select(Membership.id)
+        .where(Membership.tenant_id == tenant_id, Membership.role == "owner")
+        .order_by(Membership.id)
+        .with_for_update()
+    )
+
+
+async def locked_membership(
+    session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID
+) -> Membership:
+    """The target's membership, read after the owner locks so it is current; or `404`. Someone
+    who is not a member of this studio (or does not exist) is one and the same answer."""
+    membership = await session.scalar(
+        select(Membership)
+        .where(Membership.tenant_id == tenant_id, Membership.user_id == user_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if membership is None:
+        raise HTTPException(status_code=404, detail="member_not_found")
+    return membership
+
+
+async def refuse_if_last_owner(
+    session: AsyncSession, membership: Membership, tenant_id: uuid.UUID
+) -> None:
+    """`409 last_owner` when the target is an owner and nobody else is. Counted after the owner
+    locks, so nobody can change it meanwhile."""
+    if membership.role != "owner":
+        return
+    other_owner = await session.scalar(
+        select(
+            exists().where(
+                Membership.tenant_id == tenant_id,
+                Membership.role == "owner",
+                Membership.user_id != membership.user_id,
+            )
+        )
+    )
+    if not other_owner:
+        raise HTTPException(status_code=409, detail="last_owner")
+
+
 @router.put("/{user_id}/role")
 async def change_role(
     user_id: uuid.UUID,
@@ -107,38 +156,11 @@ async def change_role(
     still generates classes, is `409 coach_has_upcoming_classes`: give those classes to another
     coach first. Setting the role a member already has changes nothing.
     """
-    # Lock every owner of the studio before counting them, in id order, so two owners demoting
-    # each other at the same moment take turns: the second one sees one owner left and is refused.
-    await session.execute(
-        select(Membership.id)
-        .where(Membership.tenant_id == ctx.tenant_id, Membership.role == "owner")
-        .order_by(Membership.id)
-        .with_for_update()
-    )
-    # Then the target (already locked if it is an owner), read after the locks so it is current.
-    membership = await session.scalar(
-        select(Membership)
-        .where(Membership.tenant_id == ctx.tenant_id, Membership.user_id == user_id)
-        .with_for_update()
-        .execution_options(populate_existing=True)
-    )
-    if membership is None:
-        raise HTTPException(status_code=404, detail="member_not_found")
+    await lock_owners(session, ctx.tenant_id)
+    membership = await locked_membership(session, ctx.tenant_id, user_id)
 
     if membership.role != body.role:
-        # Another owner is left? Counted after the locks above, so nobody can change it meanwhile.
-        if membership.role == "owner":
-            still_owners = await session.scalar(
-                select(
-                    exists().where(
-                        Membership.tenant_id == ctx.tenant_id,
-                        Membership.role == "owner",
-                        Membership.user_id != user_id,
-                    )
-                )
-            )
-            if not still_owners:
-                raise HTTPException(status_code=409, detail="last_owner")
+        await refuse_if_last_owner(session, membership, ctx.tenant_id)  # a no-op unless demoting
         if body.role == "member" and await teaches_upcoming_classes(
             session, ctx.tenant_id, user_id
         ):
@@ -149,3 +171,32 @@ async def change_role(
     result = member_out(row, show_email=True)
     await session.commit()
     return result
+
+
+@router.delete("/{user_id}", status_code=204)
+async def remove_member(
+    user_id: uuid.UUID,
+    ctx: OwnerCtx,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    """Remove someone from this studio. Owner only. They are treated as a deleted user here and
+    nowhere else: the coaching notes about them are erased, their upcoming bookings cancelled (the
+    waitlist moves up), their participant is renamed "Deleted user" and detached from the account
+    (past attendance and class reports stay, anonymously) and their membership goes. Their account
+    and their other studios are untouched. A new invite later starts them as a new participant.
+
+    Someone who is not a member of this studio is `404 member_not_found`. You cannot remove
+    yourself (`409 cannot_remove_yourself`). The only owner cannot be removed (`409 last_owner`),
+    which only comes up when two owners remove each other at the same moment. A coach with an
+    upcoming class or a running series is `409 coach_has_upcoming_classes`.
+    """
+    if user_id == ctx.user.id:
+        raise HTTPException(status_code=409, detail="cannot_remove_yourself")
+    await lock_owners(session, ctx.tenant_id)
+    membership = await locked_membership(session, ctx.tenant_id, user_id)
+    await refuse_if_last_owner(session, membership, ctx.tenant_id)
+    if await teaches_upcoming_classes(session, ctx.tenant_id, user_id):
+        raise HTTPException(status_code=409, detail="coach_has_upcoming_classes")
+    await erase_from_studio(session, ctx.tenant_id, user_id)
+    await session.commit()
+    return Response(status_code=204)

@@ -3708,6 +3708,64 @@
         ]
       }
     },
+    "/members/{user_id}": {
+      "delete": {
+        "description": "Remove someone from this studio. Owner only. They are treated as a deleted user here and\nnowhere else: the coaching notes about them are erased, their upcoming bookings cancelled (the\nwaitlist moves up), their participant is renamed \"Deleted user\" and detached from the account\n(past attendance and class reports stay, anonymously) and their membership goes. Their account\nand their other studios are untouched. A new invite later starts them as a new participant.\n\nSomeone who is not a member of this studio is `404 member_not_found`. You cannot remove\nyourself (`409 cannot_remove_yourself`). The only owner cannot be removed (`409 last_owner`),\nwhich only comes up when two owners remove each other at the same moment. A coach with an\nupcoming class or a running series is `409 coach_has_upcoming_classes`.",
+        "operationId": "remove_member_members__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "User Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Member",
+        "tags": [
+          "members"
+        ]
+      }
+    },
     "/members/{user_id}/role": {
       "put": {
         "description": "Change someone's role in this studio. Owner only; takes effect on their next request (the\nrole is read from the membership every time, so no login needs ending).\n\nSomeone who is not a member of this studio (or does not exist) is `404 member_not_found`.\nThe studio's only owner cannot be demoted (`409 last_owner`): make someone else an owner\nfirst. Taking the coach role from someone who teaches an upcoming class, or a series that\nstill generates classes, is `409 coach_has_upcoming_classes`: give those classes to another\ncoach first. Setting the role a member already has changes nothing.",
@@ -3785,7 +3843,7 @@
     },
     "/participants": {
       "get": {
-        "description": "Search the studio's participants by name, for coaches and owners (a member gets\n`403 insufficient_role`).\n\n`q` matches anywhere in the name, ignoring letter case; `%` and `_` in it are ordinary\ncharacters, not wildcards. An empty `q` lists the first names alphabetically, so a picker has\nsomething to show. At most `limit` results (default 20, at most 50): narrow `q` to find\nsomeone else, there is no next page. Only this studio's participants, by name and never email.\nA deleted account (its participant is renamed \"Deleted user\") is left out; a participant\nwithout an account (a kid, step 47) is kept.\nponytail: anyone with a participant row is searchable, member or not; filter by membership\nwhen members can be removed (step 50b).",
+        "description": "Search the studio's participants by name, for coaches and owners (a member gets\n`403 insufficient_role`).\n\n`q` matches anywhere in the name, ignoring letter case; `%` and `_` in it are ordinary\ncharacters, not wildcards. An empty `q` lists the first names alphabetically, so a picker has\nsomething to show. At most `limit` results (default 20, at most 50): narrow `q` to find\nsomeone else, there is no next page. Only this studio's participants, by name and never email.\nA deleted account (its participant is renamed \"Deleted user\") is left out, and so is someone\nan owner removed from the studio (step 52b); a participant without an account (a kid,\nstep 47) is kept.",
         "operationId": "search_participants_participants_get",
         "parameters": [
           {
