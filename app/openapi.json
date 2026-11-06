@@ -1072,6 +1072,20 @@
         "title": "ReportOut",
         "type": "object"
       },
+      "ResetRequest": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "ResetRequest",
+        "type": "object"
+      },
       "RsvpCounts": {
         "description": "How many people chose each plan. Counts only: never who.",
         "properties": {
@@ -2602,6 +2616,46 @@
           }
         },
         "summary": "Logout",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/auth/password-reset/request": {
+      "post": {
+        "description": "Email a one-time link for choosing a new password.\n\nAlways `202` with an empty body: for an unknown email, an account without a password or a\ndeleted one nothing is sent, and the answer is the same. Asking again replaces the earlier\nlink, so only the newest works. The token is stored only as a hash and expires in 1 hour.\nIf the email cannot be sent the link is not kept and the answer is still `202` (an error here\nwould reveal that the account exists); the failure goes to the log.",
+        "operationId": "request_reset_auth_password_reset_request_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Request Reset",
         "tags": [
           "auth"
         ]

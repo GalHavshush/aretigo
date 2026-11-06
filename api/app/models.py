@@ -449,3 +449,29 @@ class Invite(Base):
     accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     invited_by: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class PasswordReset(Base):
+    """A one-time link that lets someone choose a new password (step 51). Like an invite, only the
+    SHA-256 hash of the token is stored. A user has at most one pending (unused) reset: asking again
+    replaces it, so only the newest link works. Used resets stay as a record."""
+
+    __tablename__ = "password_resets"
+    __table_args__ = (
+        # One pending reset per user, enforced by the database so two simultaneous requests cannot
+        # both leave a working link behind.
+        Index(
+            "uq_password_resets_pending_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("used_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # NULL = still pending. Set when the new password is chosen (51b).
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
