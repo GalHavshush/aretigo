@@ -75,7 +75,10 @@ function Navigator() {
       </Stack.Protected>
       <Stack.Protected guard={status === "signedOut"}>
         <Stack.Screen name="login" />
+        <Stack.Screen name="forgot-password" />
       </Stack.Protected>
+      {/* The link in a reset email opens here whether the person is signed in or not. */}
+      <Stack.Screen name="reset-password" />
     </Stack>
   );
 }
