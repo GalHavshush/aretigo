@@ -1,14 +1,20 @@
 import { useRouter } from "expo-router";
-import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
+import { useState } from "react";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { useSession } from "@/auth/session";
 import { Button } from "@/components/button";
+import { InviteSheet } from "@/components/invite-sheet";
 import { ListGroup, ListRow } from "@/components/list-group";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
+import { TextField } from "@/components/text-field";
 import { useLanguage } from "@/i18n/use-language";
-import { personRow } from "@/schedule/people";
+import { personRow, SEARCH_FROM, searchPeople } from "@/schedule/people";
+import { sendInvite } from "@/schedule/use-invite";
+import { useGroups } from "@/schedule/use-groups";
 import { usePeople } from "@/schedule/use-people";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
@@ -20,10 +26,35 @@ export default function PeopleScreen() {
   const router = useRouter();
   const { t } = useLanguage();
   const people = usePeople();
+  const { studio } = useSession();
+  const groups = useGroups();
+  const isOwner = studio?.role === "owner";
+  const [inviting, setInviting] = useState(false);
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+
+  const shown = people.status === "ready" ? searchPeople(people.people, query) : [];
 
   return (
     <Screen>
-      <PageHeader title={t("people.title")} backLabel={t("people.back")} />
+      <PageHeader
+        title={t("people.title")}
+        backLabel={t("people.back")}
+        action={
+          isOwner && groups.status === "ready" ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t("people.invite")}
+              onPress={() => setInviting(true)}
+              style={[styles.plus, { backgroundColor: colors.accent }]}
+            >
+              <Text variant="title" color="onAccent">
+                +
+              </Text>
+            </Pressable>
+          ) : undefined
+        }
+      />
       {people.status === "loading" && <ActivityIndicator style={styles.center} color={colors.textMuted} />}
       {people.status === "error" && (
         <View style={styles.center}>
@@ -35,8 +66,20 @@ export default function PeopleScreen() {
       )}
       {people.status === "ready" && (
         <ScrollView contentContainerStyle={[styles.list, { paddingBottom: insets.bottom + space.xl }]}>
+          {sentTo && <Text color="textMuted" accessibilityRole="alert">{t("invite.sent", { email: sentTo })}</Text>}
+          {people.people.length >= SEARCH_FROM && (
+            <TextField
+              label={t("people.search")}
+              value={query}
+              onChangeText={setQuery}
+              autoCapitalize="none"
+              autoCorrect={false}
+              clearButtonMode="while-editing"
+            />
+          )}
+          {shown.length === 0 && <Text color="textMuted">{t("people.noMatch")}</Text>}
           <ListGroup>
-            {people.people.map((m) => (
+            {shown.map((m) => (
               <ListRow
                 key={m.user_id}
                 {...personRow(t, m)}
@@ -50,6 +93,17 @@ export default function PeopleScreen() {
           </ListGroup>
         </ScrollView>
       )}
+      {inviting && groups.status === "ready" && (
+        <InviteSheet
+          groups={groups.groups}
+          onSend={sendInvite}
+          onSent={(email) => {
+            setSentTo(email);
+            setInviting(false);
+          }}
+          onClose={() => setInviting(false)}
+        />
+      )}
     </Screen>
   );
 }
@@ -57,4 +111,5 @@ export default function PeopleScreen() {
 const styles = StyleSheet.create({
   center: { flex: 1, alignItems: "center", justifyContent: "center", gap: space.sm },
   list: { padding: space.xl, gap: space.lg },
+  plus: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center" },
 });
