@@ -1,3 +1,4 @@
+import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, View } from "react-native";
 
@@ -34,6 +35,7 @@ function useKeyboardOpen() {
 
 export default function Login() {
   const { signIn } = useSession();
+  const router = useRouter();
   const { t, language } = useLanguage();
   const keyboardOpen = useKeyboardOpen();
   const [email, setEmail] = useState("");
@@ -105,6 +107,7 @@ export default function Login() {
             onPress={submit}
             disabled={!canSubmit}
           />
+          <Button variant="link" title={t("login.forgot")} onPress={() => router.push("/forgot-password")} />
         </Sheet>
       </KeyboardAvoidingView>
     </Screen>
