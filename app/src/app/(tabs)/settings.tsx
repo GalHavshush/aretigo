@@ -32,6 +32,7 @@ import { useTheme } from "@/theme/use-theme";
 // Everything about the account and the phone: who and where you are, the studio's lists for an
 // owner, how the app looks, the language, and the way out.
 export default function Settings() {
+  const router = useRouter();
   const { user, studio, leaveStudio, leaveForGood, signOut, deleteAccount } = useSession();
   const { legal } = useLegal();
   const insets = useSafeAreaInsets();
@@ -139,6 +140,7 @@ export default function Settings() {
         )}
 
         <ListGroup title={t("settings.account")}>
+          <ListRow label={t("profile.title")} onPress={() => router.push("/profile")} />
           {studio && <ListRow label={t("leave.link")} danger plain onPress={confirmLeave} />}
           <ListRow label={t("account.signOut")} plain onPress={signOut} />
           <ListRow label={t("delete.link")} danger plain onPress={() => setDeleting(true)} />

@@ -13,6 +13,7 @@ import type { components } from "@/api/schema";
 
 import { deleteOutcome, type DeleteOutcome } from "./delete-account";
 import { leaveOutcome, type LeaveOutcome } from "./leave-studio";
+import { profileOutcome, type ProfileOutcome } from "./profile";
 import { clearTenantId, loadTenantId, saveTenantId } from "./tenant-id";
 import { clearTokens, loadTokens, saveTokens } from "./tokens";
 
@@ -48,6 +49,11 @@ type Session = {
   // Starts the session from tokens the API already handed out (accepting an invitation returns them).
   signInWithTokens: (access: string, refresh: string) => Promise<SignInResult>;
   signOut: () => Promise<void>;
+  // Changes the name of the account; the screens that show it update at once.
+  changeName: (name: string) => Promise<ProfileOutcome>;
+  // Changes the password, confirmed with the current one. The server ends every other login and
+  // hands this device a fresh pair of tokens, which are kept so the person stays signed in here.
+  changePassword: (current: string, next: string) => Promise<ProfileOutcome>;
   // Deletes the account for good, confirmed with the password; on success the app is signed out.
   deleteAccount: (password: string) => Promise<DeleteOutcome>;
 };
@@ -236,6 +242,31 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     return "ok";
   }, [user, studio, leaveStudio, signOut]);
 
+  const changeName = useCallback(async (name: string): Promise<ProfileOutcome> => {
+    try {
+      const { data, error, response } = await api.PATCH("/me", { body: { name } });
+      if (!response.ok || !data) return profileOutcome(response.status, (error as { detail?: unknown } | undefined)?.detail);
+      setUser(data);
+      return "ok";
+    } catch {
+      return "unreachable"; // fetch throws when there is no answer at all
+    }
+  }, []);
+
+  const changePassword = useCallback(async (current: string, next: string): Promise<ProfileOutcome> => {
+    try {
+      const { data, error, response } = await api.PUT("/me/password", {
+        body: { current_password: current, new_password: next },
+      });
+      if (!response.ok || !data) return profileOutcome(response.status, (error as { detail?: unknown } | undefined)?.detail);
+      await saveTokens({ access: data.access_token, refresh: data.refresh_token });
+      setAccessToken(data.access_token);
+      return "ok";
+    } catch {
+      return "unreachable";
+    }
+  }, []);
+
   const deleteAccount = useCallback(async (password: string): Promise<DeleteOutcome> => {
     try {
       const { error, response } = await api.DELETE("/me", { body: { password } });
@@ -257,8 +288,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, studio, selectStudio, leaveStudio, leaveForGood, signIn, signInWithTokens, signOut, deleteAccount }),
-    [status, user, studio, selectStudio, leaveStudio, leaveForGood, signIn, signInWithTokens, signOut, deleteAccount],
+    () => ({ status, user, studio, selectStudio, leaveStudio, leaveForGood, signIn, signInWithTokens, signOut, changeName, changePassword, deleteAccount }),
+    [status, user, studio, selectStudio, leaveStudio, leaveForGood, signIn, signInWithTokens, signOut, changeName, changePassword, deleteAccount],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
