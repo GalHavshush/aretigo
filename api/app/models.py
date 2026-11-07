@@ -195,6 +195,9 @@ class Participant(Base):
     # and detached from the account (user_id NULL), and kept only as the studio's history. Search
     # skips it; without this it would look like a child who has no account.
     removed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Where staff can invite a walk-in (step 57a): only for a person without an account, set when
+    # staff add them and kept lowercased like users.email. Staff-only: owners see it, never search.
+    email: Mapped[str | None]
 
 
 class ClassSeries(Base):

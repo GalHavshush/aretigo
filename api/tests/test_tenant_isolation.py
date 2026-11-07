@@ -102,6 +102,22 @@ async def _leave_studio(client, headers):
     return await client.delete("/members/me", headers=headers)
 
 
+async def _add_walk_in(client, headers):
+    return await client.post(
+        "/participants", json={"name": "Dana", "group_id": str(uuid.uuid4())}, headers=headers
+    )
+
+
+async def _list_walk_ins(client, headers):
+    return await client.get("/participants/walk-ins", headers=headers)
+
+
+async def _set_walk_in_email(client, headers):
+    return await client.put(
+        f"/participants/{uuid.uuid4()}/email", json={"email": "a@example.com"}, headers=headers
+    )
+
+
 async def _list_series(client, headers):
     return await client.get("/series", headers=headers)
 
@@ -257,6 +273,9 @@ TENANT_SCOPED_ENDPOINTS: dict[tuple[str, str], object] = {
     ("GET", "/sessions/{session_id}/report"): _read_report,
     ("GET", "/staff"): _list_staff,
     ("GET", "/participants"): _search_participants,
+    ("POST", "/participants"): _add_walk_in,
+    ("GET", "/participants/walk-ins"): _list_walk_ins,
+    ("PUT", "/participants/{participant_id}/email"): _set_walk_in_email,
     ("GET", "/participants/{participant_id}/notes"): _list_notes,
     ("GET", "/participants/{participant_id}/timeline"): _timeline,
     # Last on purpose: it removes the caller's own membership (the studios are shared by every case).
