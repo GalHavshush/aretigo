@@ -179,6 +179,9 @@ async def usable_invite(session: AsyncSession, token: str, lock: bool = False) -
 class AcceptIn(BaseModel):
     token: str
     password: str
+    # The version of the user agreement and privacy policy (`GET /legal`) the person agreed to; must be
+    # the current one.
+    legal_version: str
     # Needed to create a new account; ignored when the email already has one.
     name: Name | None = None
 
@@ -189,7 +192,9 @@ async def accept_invite(
 ) -> TokenResponse:
     """Use the link from an invite email. No login: the one-time token is the credential.
 
-    A token that is unknown, expired or already used is the same `404 invite_not_found`. If the
+    A token that is unknown, expired or already used is the same `404 invite_not_found`. The
+    `legal_version` must be the current one (`422 legal_version_mismatch`, and the link
+    stays usable); the time and version are stored on the new membership. If the
     invited email has no account, `name` and a `password` that follows the password rules create
     one (`422 name_required`, `password_too_short`, `password_too_long`, `password_needs_lowercase`,
     `password_needs_uppercase`, `password_needs_digit`, `password_needs_symbol`);
@@ -198,6 +203,9 @@ async def accept_invite(
     """
     # Locked: two requests with the same link take turns, so the second one sees it used.
     invite = await usable_invite(session, body.token, lock=True)
+    # Before anything is created: a refused consent leaves the link usable and writes nothing.
+    if body.legal_version != get_settings().legal_version:
+        raise HTTPException(status_code=422, detail="legal_version_mismatch")
     now = datetime.now(UTC)
     tenant = await session.get(Tenant, invite.tenant_id)
     user = await session.scalar(select(User).where(User.email == invite.email))
@@ -242,7 +250,15 @@ async def accept_invite(
 
     # Membership and participant always come together (a participant is what attendance and notes
     # attach to), and the invite is used up in the same transaction.
-    session.add(Membership(tenant_id=invite.tenant_id, user_id=user.id, role=invite.role))
+    session.add(
+        Membership(
+            tenant_id=invite.tenant_id,
+            user_id=user.id,
+            role=invite.role,
+            consented_at=now,
+            consent_version=body.legal_version,
+        )
+    )
     session.add(
         Participant(
             tenant_id=invite.tenant_id, user_id=user.id, name=user.name, group_id=invite.group_id
@@ -286,5 +302,8 @@ async def preview_invite(
         await session.scalar(select(User.id).where(User.email == invite.email)) is not None
     )
     return PreviewOut(
-        email=invite.email, studio_name=studio_name, role=invite.role, has_account=has_account
+        email=invite.email,
+        studio_name=studio_name,
+        role=invite.role,
+        has_account=has_account,
     )
