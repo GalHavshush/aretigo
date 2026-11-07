@@ -1,5 +1,5 @@
-"""The people of a studio and their roles: who they are, changing a role (step 52a) and removing
-someone (step 52b)."""
+"""The people of a studio and their roles: who they are, changing a role (step 52a), removing
+someone (step 52b) and leaving (step 56)."""
 
 import uuid
 from datetime import UTC, datetime
@@ -15,6 +15,7 @@ from app.attendance import CoachCtx
 from app.class_types import OwnerCtx
 from app.db import get_session
 from app.deletion import erase_from_studio
+from app.deps import TenantCtx
 from app.models import ClassSeries, ClassSession, Membership, Participant, Tenant, User
 
 router = APIRouter(prefix="/members", tags=["members"])
@@ -173,6 +174,38 @@ async def change_role(
     return result
 
 
+async def erase_member(session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID) -> None:
+    """The rules and the clean-up shared by removing someone and leaving, in the caller's
+    transaction (the caller commits)."""
+    await lock_owners(session, tenant_id)
+    membership = await locked_membership(session, tenant_id, user_id)
+    await refuse_if_last_owner(session, membership, tenant_id)
+    if await teaches_upcoming_classes(session, tenant_id, user_id):
+        raise HTTPException(status_code=409, detail="coach_has_upcoming_classes")
+    await erase_from_studio(session, tenant_id, user_id)
+
+
+# Declared before `/{user_id}` so that "me" is never read as an id.
+@router.delete("/me", status_code=204)
+async def leave_studio(
+    ctx: TenantCtx,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    """Leave this studio. Any member, coach or owner. You are treated as a deleted user here and
+    nowhere else, exactly as when an owner removes you: the coaching notes about you are erased,
+    your upcoming bookings cancelled (the waitlist moves up), your participant is renamed "Deleted
+    user" and detached from your account (past attendance and class reports stay, anonymously) and
+    your membership goes. Your account and your other studios are untouched.
+
+    The only owner cannot leave (`409 last_owner`): make someone else an owner first. A coach with
+    an upcoming class or a running series is `409 coach_has_upcoming_classes`: give those classes
+    to another coach first.
+    """
+    await erase_member(session, ctx.tenant_id, ctx.user.id)
+    await session.commit()
+    return Response(status_code=204)
+
+
 @router.delete("/{user_id}", status_code=204)
 async def remove_member(
     user_id: uuid.UUID,
@@ -192,11 +225,6 @@ async def remove_member(
     """
     if user_id == ctx.user.id:
         raise HTTPException(status_code=409, detail="cannot_remove_yourself")
-    await lock_owners(session, ctx.tenant_id)
-    membership = await locked_membership(session, ctx.tenant_id, user_id)
-    await refuse_if_last_owner(session, membership, ctx.tenant_id)
-    if await teaches_upcoming_classes(session, ctx.tenant_id, user_id):
-        raise HTTPException(status_code=409, detail="coach_has_upcoming_classes")
-    await erase_from_studio(session, ctx.tenant_id, user_id)
+    await erase_member(session, ctx.tenant_id, user_id)
     await session.commit()
     return Response(status_code=204)

@@ -8,6 +8,7 @@ import { useSession } from "@/auth/session";
 import { openPage, useLegal } from "@/auth/use-legal";
 import { ChoiceSheet } from "@/components/choice-sheet";
 import { DeleteAccountSheet } from "@/components/delete-account-sheet";
+import { leaveMessage } from "@/auth/leave-studio";
 import { ListGroup, ListRow } from "@/components/list-group";
 import { Logo } from "@/components/logo";
 import { PageHeader } from "@/components/page-header";
@@ -31,7 +32,7 @@ import { useTheme } from "@/theme/use-theme";
 // Everything about the account and the phone: who and where you are, the studio's lists for an
 // owner, how the app looks, the language, and the way out.
 export default function Settings() {
-  const { user, studio, leaveStudio, signOut, deleteAccount } = useSession();
+  const { user, studio, leaveStudio, leaveForGood, signOut, deleteAccount } = useSession();
   const { legal } = useLegal();
   const insets = useSafeAreaInsets();
   const { preference, setPreference } = usePreference();
@@ -48,6 +49,20 @@ export default function Settings() {
     Alert.alert(t("language.restartTitle"), t("language.restartBody"), [
       { text: t("common.cancel"), style: "cancel" },
       { text: t("language.restartConfirm"), onPress: () => setLanguage(value) },
+    ]);
+  }
+  // Asks first, saying what is kept and what is erased; a refusal is explained in its own alert.
+  function confirmLeave() {
+    Alert.alert(t("leave.title", { studio: studio?.name ?? "" }), t("leave.body"), [
+      { text: t("common.cancel"), style: "cancel" },
+      {
+        text: t("leave.confirm"),
+        style: "destructive",
+        onPress: async () => {
+          const message = leaveMessage(t, await leaveForGood());
+          if (message) Alert.alert(t("leave.failed"), message);
+        },
+      },
     ]);
   }
   // only offered to people who belong to more than one studio
@@ -124,6 +139,7 @@ export default function Settings() {
         )}
 
         <ListGroup title={t("settings.account")}>
+          {studio && <ListRow label={t("leave.link")} danger plain onPress={confirmLeave} />}
           <ListRow label={t("account.signOut")} plain onPress={signOut} />
           <ListRow label={t("delete.link")} danger plain onPress={() => setDeleting(true)} />
         </ListGroup>

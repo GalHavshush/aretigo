@@ -98,6 +98,10 @@ async def _remove_member(client, headers):
     return await client.delete(f"/members/{uuid.uuid4()}", headers=headers)
 
 
+async def _leave_studio(client, headers):
+    return await client.delete("/members/me", headers=headers)
+
+
 async def _list_series(client, headers):
     return await client.get("/series", headers=headers)
 
@@ -255,6 +259,8 @@ TENANT_SCOPED_ENDPOINTS: dict[tuple[str, str], object] = {
     ("GET", "/participants"): _search_participants,
     ("GET", "/participants/{participant_id}/notes"): _list_notes,
     ("GET", "/participants/{participant_id}/timeline"): _timeline,
+    # Last on purpose: it removes the caller's own membership (the studios are shared by every case).
+    ("DELETE", "/members/me"): _leave_studio,
 }
 
 

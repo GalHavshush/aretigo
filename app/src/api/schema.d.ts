@@ -499,6 +499,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/members/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Leave Studio
+         * @description Leave this studio. Any member, coach or owner. You are treated as a deleted user here and
+         *     nowhere else, exactly as when an owner removes you: the coaching notes about you are erased,
+         *     your upcoming bookings cancelled (the waitlist moves up), your participant is renamed "Deleted
+         *     user" and detached from your account (past attendance and class reports stay, anonymously) and
+         *     your membership goes. Your account and your other studios are untouched.
+         *
+         *     The only owner cannot leave (`409 last_owner`): make someone else an owner first. A coach with
+         *     an upcoming class or a running series is `409 coach_has_upcoming_classes`: give those classes
+         *     to another coach first.
+         */
+        delete: operations["leave_studio_members_me_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/members/{user_id}": {
         parameters: {
             query?: never;
@@ -2984,6 +3012,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MemberOut"][];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    leave_studio_members_me_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
