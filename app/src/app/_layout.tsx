@@ -80,6 +80,7 @@ function Navigator() {
         <Stack.Screen name="session/summary/[id]" />
         <Stack.Screen name="timeline/[id]" />
         <Stack.Screen name="people" />
+        <Stack.Screen name="profile" />
       </Stack.Protected>
       <Stack.Protected guard={status === "signedIn" && studio === null}>
         <Stack.Screen name="select-studio" />
