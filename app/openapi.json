@@ -423,30 +423,58 @@
       "InviteIn": {
         "properties": {
           "email": {
-            "format": "email",
-            "title": "Email",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
           },
           "group_id": {
-            "format": "uuid",
-            "title": "Group Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "participant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participant Id"
           },
           "role": {
-            "enum": [
-              "owner",
-              "coach",
-              "member"
+            "anyOf": [
+              {
+                "enum": [
+                  "owner",
+                  "coach",
+                  "member"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
             ],
-            "title": "Role",
-            "type": "string"
+            "title": "Role"
           }
         },
-        "required": [
-          "email",
-          "role",
-          "group_id"
-        ],
         "title": "InviteIn",
         "type": "object"
       },
@@ -472,6 +500,18 @@
             "title": "Id",
             "type": "string"
           },
+          "participant_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Participant Id"
+          },
           "role": {
             "title": "Role",
             "type": "string"
@@ -482,6 +522,7 @@
           "email",
           "role",
           "group_id",
+          "participant_id",
           "expires_at"
         ],
         "title": "InviteOut",
@@ -3550,7 +3591,7 @@
     },
     "/invites": {
       "post": {
-        "description": "Invite an email to the studio named by `X-Tenant-Id`, in a role and a group. Owner only.\n\nThe email carries a one-time link; the token in it is stored only as a hash. Inviting an email\nthat already has a pending invite replaces it (the old link stops working), which is also how a\nresend works. An email that already belongs to a member is `409 already_member`; a group of\nanother studio is `422 invalid_group`. If the email cannot be sent the invite is not kept\n(`502 email_failed`).",
+        "description": "Invite an email to the studio named by `X-Tenant-Id`, in a role and a group. Owner only.\n\nThe email carries a one-time link; the token in it is stored only as a hash. Inviting an email\nthat already has a pending invite replaces it (the old link stops working), which is also how a\nresend works. An email that already belongs to a member is `409 already_member`; a group of\nanother studio is `422 invalid_group`. If the email cannot be sent the invite is not kept\n(`502 email_failed`).\n\nFor a walk-in (step 57b) send their `participant_id`: the email may be left out (the walk-in's\nown is used, `422 email_required` if there is none), the role is member and the group is theirs.\nAccepting then gives the account the walk-in's participant, so their attendance and notes stay.\nA participant that is not a walk-in of this studio is `404 participant_not_found`; inviting the\nsame walk-in again replaces their pending link.",
         "operationId": "create_invite_invites_post",
         "parameters": [
           {

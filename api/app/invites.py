@@ -5,8 +5,8 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
-from sqlalchemy import delete, select
+from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints, model_validator
+from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -58,9 +58,18 @@ EMAILS = {
 
 
 class InviteIn(BaseModel):
-    email: EmailStr
-    role: Literal["owner", "coach", "member"]
-    group_id: uuid.UUID
+    # Without a `participant_id` all three are needed. With one (a walk-in, step 57b) the role is
+    # member, the group is the walk-in's own and the email may come from the walk-in.
+    email: EmailStr | None = None
+    role: Literal["owner", "coach", "member"] | None = None
+    group_id: uuid.UUID | None = None
+    participant_id: uuid.UUID | None = None
+
+    @model_validator(mode="after")
+    def whole_unless_for_a_walk_in(self):
+        if self.participant_id is None and None in (self.email, self.role, self.group_id):
+            raise ValueError("email, role and group_id are required without a participant_id")
+        return self
 
 
 class InviteOut(BaseModel):
@@ -72,6 +81,7 @@ class InviteOut(BaseModel):
     email: str
     role: str
     group_id: uuid.UUID
+    participant_id: uuid.UUID | None
     expires_at: datetime
 
 
@@ -106,12 +116,33 @@ async def create_invite(
     resend works. An email that already belongs to a member is `409 already_member`; a group of
     another studio is `422 invalid_group`. If the email cannot be sent the invite is not kept
     (`502 email_failed`).
+
+    For a walk-in (step 57b) send their `participant_id`: the email may be left out (the walk-in's
+    own is used, `422 email_required` if there is none), the role is member and the group is theirs.
+    Accepting then gives the account the walk-in's participant, so their attendance and notes stay.
+    A participant that is not a walk-in of this studio is `404 participant_not_found`; inviting the
+    same walk-in again replaces their pending link.
     """
-    email = body.email.strip().lower()
     tenant = await session.get(Tenant, ctx.tenant_id)
+    role, group_id, email = body.role, body.group_id, body.email
+    if body.participant_id is not None:
+        walk_in = await session.scalar(
+            select(Participant).where(
+                Participant.id == body.participant_id,
+                Participant.tenant_id == ctx.tenant_id,
+                Participant.user_id.is_(None),
+                Participant.removed_at.is_(None),
+            )
+        )
+        if walk_in is None:
+            raise HTTPException(status_code=404, detail="participant_not_found")
+        role, group_id, email = "member", walk_in.group_id, email or walk_in.email
+        if email is None:
+            raise HTTPException(status_code=422, detail="email_required")
+    email = email.strip().lower()
     if (
         await session.scalar(
-            select(Group.id).where(Group.id == body.group_id, Group.tenant_id == ctx.tenant_id)
+            select(Group.id).where(Group.id == group_id, Group.tenant_id == ctx.tenant_id)
         )
         is None
     ):
@@ -124,18 +155,24 @@ async def create_invite(
     if already_member is not None:
         raise HTTPException(status_code=409, detail="already_member")
 
-    # Replace, not add: the unique index allows one pending invite per studio and email.
+    # Replace, not add: the unique index allows one pending invite per studio and email, and a
+    # walk-in has one live link, whatever email it went to. ponytail: two walk-ins sharing an email
+    # replace each other's invite; the app lists who has one pending if that ever matters.
+    same_person = Invite.email == email
+    if body.participant_id is not None:
+        same_person = or_(same_person, Invite.participant_id == body.participant_id)
     await session.execute(
         delete(Invite).where(
-            Invite.tenant_id == ctx.tenant_id, Invite.email == email, Invite.accepted_at.is_(None)
+            Invite.tenant_id == ctx.tenant_id, same_person, Invite.accepted_at.is_(None)
         )
     )
     token = generate_refresh_token()  # 256 random bits; hashed the same way as a refresh token
     invite = Invite(
         tenant_id=ctx.tenant_id,
         email=email,
-        role=body.role,
-        group_id=body.group_id,
+        role=role,
+        group_id=group_id,
+        participant_id=body.participant_id,
         token_hash=hash_refresh_token(token),
         expires_at=datetime.now(UTC) + INVITE_TTL,
         invited_by=ctx.user.id,
@@ -207,6 +244,19 @@ async def accept_invite(
     if body.legal_version != get_settings().legal_version:
         raise HTTPException(status_code=422, detail="legal_version_mismatch")
     now = datetime.now(UTC)
+    # A walk-in taken over meanwhile (linked by another link, or removed) kills the link. Locked
+    # after the invite, always in that order, so two accepts never wait on each other.
+    walk_in = None
+    if invite.participant_id is not None:
+        walk_in = await session.scalar(
+            select(Participant)
+            .where(
+                Participant.id == invite.participant_id, Participant.tenant_id == invite.tenant_id
+            )
+            .with_for_update()
+        )
+        if walk_in is None or walk_in.user_id is not None or walk_in.removed_at is not None:
+            raise HTTPException(status_code=404, detail="invite_not_found")
     tenant = await session.get(Tenant, invite.tenant_id)
     user = await session.scalar(select(User).where(User.email == invite.email))
     if user is None:
@@ -259,11 +309,20 @@ async def accept_invite(
             consent_version=body.legal_version,
         )
     )
-    session.add(
-        Participant(
-            tenant_id=invite.tenant_id, user_id=user.id, name=user.name, group_id=invite.group_id
+    if walk_in is not None:
+        # The walk-in's history (attendance, reports, notes) hangs on this row, so the account
+        # takes the row over; it keeps the name staff gave it.
+        walk_in.user_id = user.id
+        walk_in.email = None
+    else:
+        session.add(
+            Participant(
+                tenant_id=invite.tenant_id,
+                user_id=user.id,
+                name=user.name,
+                group_id=invite.group_id,
+            )
         )
-    )
     invite.accepted_at = now
     access_token = create_access_token(user.id)
     refresh_token = await issue_refresh_token(session, user.id)
