@@ -6,6 +6,8 @@ import { acceptMessage, canAccept, sameEmail, type AcceptFailure } from "@/auth/
 import { acceptInvite, previewInvite, type PreviewResult } from "@/auth/invite-link";
 import { roleLabel } from "@/auth/role";
 import { useSession } from "@/auth/session";
+import { openPage, useLegal } from "@/auth/use-legal";
+import { Checkbox } from "@/components/checkbox";
 import { Button } from "@/components/button";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
@@ -25,11 +27,13 @@ export default function Invite() {
 function InviteScreen({ token }: { token?: string }) {
   const router = useRouter();
   const { t } = useLanguage();
+  const { legal, failed: legalFailed, reload: reloadLegal } = useLegal();
   const { user, signOut, signInWithTokens } = useSession();
   const [preview, setPreview] = useState<PreviewResult | null>(token ? null : { kind: "dead" });
   const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [repeat, setRepeat] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<AcceptFailure | null>(null);
 
@@ -43,13 +47,18 @@ function InviteScreen({ token }: { token?: string }) {
   }, [load]);
 
   async function join() {
-    if (!token || preview?.kind !== "ok") return;
+    if (!token || preview?.kind !== "ok" || legal === null) return;
     setBusy(true);
     setFailure(null);
-    const result = await acceptInvite(token, password, preview.preview.has_account ? undefined : name);
+    const result = await acceptInvite(token, password, legal.version, preview.preview.has_account ? undefined : name);
     if (!result.ok) {
       setBusy(false);
       setFailure(result.outcome);
+      if (result.outcome === "legalChanged") {
+        // The documents changed since they were shown: show them again and ask again.
+        setAgreed(false);
+        reloadLegal();
+      }
       return;
     }
     // Only now, with the invitation used, does another signed-in account give way.
@@ -67,7 +76,7 @@ function InviteScreen({ token }: { token?: string }) {
   const goIn = () => router.replace("/");
 
   let body;
-  if (preview === null) {
+  if (preview === null || (preview.kind === "ok" && legal === null && !legalFailed)) {
     body = (
       <View style={styles.form}>
         <ActivityIndicator />
@@ -87,6 +96,15 @@ function InviteScreen({ token }: { token?: string }) {
           {t(preview.kind === "unreachable" ? "common.cantReach" : "common.wentWrong")}
         </Text>
         <Button title={t("common.tryAgain")} onPress={() => void load()} />
+      </>
+    );
+  } else if (preview.kind === "ok" && legalFailed) {
+    body = (
+      <>
+        <Text color="danger" accessibilityRole="alert">
+          {t("common.cantReach")}
+        </Text>
+        <Button title={t("common.tryAgain")} onPress={reloadLegal} />
       </>
     );
   } else if (failure === "alreadyMember") {
@@ -134,6 +152,17 @@ function InviteScreen({ token }: { token?: string }) {
             {repeat !== "" && password !== repeat && <Text color="danger">{t("reset.noMatch")}</Text>}
           </>
         )}
+        <Checkbox checked={agreed} onChange={setAgreed} disabled={busy} label={t("invitePage.agree")} />
+        {legal && (
+          <View style={styles.links}>
+            <Text accessibilityRole="link" variant="label" color="primary" onPress={() => openPage(legal.terms_url)}>
+              {t("legal.terms")}
+            </Text>
+            <Text accessibilityRole="link" variant="label" color="primary" onPress={() => openPage(legal.privacy_url)}>
+              {t("legal.privacy")}
+            </Text>
+          </View>
+        )}
         {failure && (
           <Text color="danger" accessibilityRole="alert">
             {acceptMessage(t, failure)}
@@ -143,7 +172,7 @@ function InviteScreen({ token }: { token?: string }) {
           title={t("invitePage.join")}
           onPress={() => void join()}
           busy={busy}
-          disabled={busy || !canAccept(has_account, name, password, repeat)}
+          disabled={busy || !canAccept(has_account, name, password, repeat, agreed)}
         />
       </View>
     );
@@ -165,4 +194,5 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   body: { padding: space.xl, gap: space.md },
   form: { gap: space.md },
+  links: { gap: space.xs, paddingStart: 26 + space.md },
 });

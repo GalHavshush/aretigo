@@ -19,11 +19,11 @@ export async function previewInvite(token: string): Promise<PreviewResult> {
   }
 }
 
-/** Uses the link up: joins the studio and returns login tokens. `name` is only for a new account. */
-export async function acceptInvite(token: string, password: string, name?: string): Promise<AcceptResult> {
+/** Uses the link up: joins the studio, records the legal version agreed to, and returns login tokens. `name` is only for a new account. */
+export async function acceptInvite(token: string, password: string, legalVersion: string, name?: string): Promise<AcceptResult> {
   try {
     const { data, error, response } = await api.POST("/invites/accept", {
-      body: { token, password, name: name?.trim() || null },
+      body: { token, password, legal_version: legalVersion, name: name?.trim() || null },
     });
     if (data) return { ok: true, access: data.access_token, refresh: data.refresh_token };
     return { ok: false, outcome: acceptOutcome(response.status, (error as { detail?: unknown } | undefined)?.detail) };

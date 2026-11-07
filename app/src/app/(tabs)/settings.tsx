@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { roleLabel } from "@/auth/role";
 import { useSession } from "@/auth/session";
+import { openPage, useLegal } from "@/auth/use-legal";
 import { ChoiceSheet } from "@/components/choice-sheet";
 import { DeleteAccountSheet } from "@/components/delete-account-sheet";
 import { ListGroup, ListRow } from "@/components/list-group";
@@ -31,6 +32,7 @@ import { useTheme } from "@/theme/use-theme";
 // owner, how the app looks, the language, and the way out.
 export default function Settings() {
   const { user, studio, leaveStudio, signOut, deleteAccount } = useSession();
+  const { legal } = useLegal();
   const insets = useSafeAreaInsets();
   const { preference, setPreference } = usePreference();
   const { t, language, setLanguage } = useLanguage();
@@ -113,6 +115,13 @@ export default function Settings() {
             }
           />
         </ListGroup>
+
+        {legal && (
+          <ListGroup title={t("legal.title")}>
+            <ListRow label={t("legal.terms")} onPress={() => openPage(legal.terms_url)} />
+            <ListRow label={t("legal.privacy")} onPress={() => openPage(legal.privacy_url)} />
+          </ListGroup>
+        )}
 
         <ListGroup title={t("settings.account")}>
           <ListRow label={t("account.signOut")} plain onPress={signOut} />

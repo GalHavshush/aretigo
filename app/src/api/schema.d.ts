@@ -382,7 +382,9 @@ export interface paths {
          * Accept Invite
          * @description Use the link from an invite email. No login: the one-time token is the credential.
          *
-         *     A token that is unknown, expired or already used is the same `404 invite_not_found`. If the
+         *     A token that is unknown, expired or already used is the same `404 invite_not_found`. The
+         *     `legal_version` must be the current one (`422 legal_version_mismatch`, and the link
+         *     stays usable); the time and version are stored on the new membership. If the
          *     invited email has no account, `name` and a `password` that follows the password rules create
          *     one (`422 name_required`, `password_too_short`, `password_too_long`, `password_needs_lowercase`,
          *     `password_needs_uppercase`, `password_needs_digit`, `password_needs_symbol`);
@@ -415,6 +417,29 @@ export interface paths {
          *     browser history, bodies do not.
          */
         post: operations["preview_invite_invites_preview_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/legal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Legal
+         * @description Where the user agreement and the privacy policy are, and their current version. No login: the
+         *     app shows the links on the invitation screen before anyone has an account, and in Settings after.
+         *     The pages are hosted online (one source of truth); the app sends the version back to
+         *     `POST /invites/accept` as `legal_version`.
+         */
+        get: operations["legal_legal_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1134,6 +1159,8 @@ export interface components {
     schemas: {
         /** AcceptIn */
         AcceptIn: {
+            /** Legal Version */
+            legal_version: string;
             /** Name */
             name?: string | null;
             /** Password */
@@ -1323,6 +1350,18 @@ export interface components {
             id: string;
             /** Role */
             role: string;
+        };
+        /**
+         * LegalOut
+         * @description The documents people agree to, and which version of them is current.
+         */
+        LegalOut: {
+            /** Privacy Url */
+            privacy_url: string;
+            /** Terms Url */
+            terms_url: string;
+            /** Version */
+            version: string;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -2851,6 +2890,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    legal_legal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegalOut"];
                 };
             };
         };

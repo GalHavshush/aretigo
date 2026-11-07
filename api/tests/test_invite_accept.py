@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.models import Group, Invite, Membership, Participant, RefreshToken, Tenant, User
 from app.security import hash_password, hash_refresh_token, verify_password
 from tests.test_invites import invite, token_in
@@ -15,7 +16,8 @@ GOOD = "A-fine-long-password-1"
 
 
 async def accept(client, token, **fields):
-    return await client.post("/invites/accept", json={"token": token, "password": GOOD} | fields)
+    body = {"token": token, "password": GOOD, "legal_version": get_settings().legal_version}
+    return await client.post("/invites/accept", json=body | fields)
 
 
 async def invited_token(client, two_tenants, db_session, mailer, **kwargs) -> str:
@@ -314,3 +316,45 @@ async def test_two_invites_for_one_new_email_at_once_make_one_account(
             )
             == 1
         )
+
+
+# --- the legal documents (step 55) ---
+
+
+async def test_joining_records_which_legal_version_was_accepted_and_when(
+    client, two_tenants, db_session, mailer
+):
+    token = await invited_token(client, two_tenants, db_session, mailer)
+
+    assert (await accept(client, token, name="Nina New")).status_code == 200
+
+    user = await user_named(db_session, "new@example.com")
+    membership = await db_session.scalar(select(Membership).where(Membership.user_id == user.id))
+    assert membership.consent_version == get_settings().legal_version
+    assert abs(datetime.now(UTC) - membership.consented_at) < timedelta(minutes=1)
+
+
+@pytest.mark.parametrize("version", ["old-version", ""])
+async def test_another_legal_version_is_refused_and_the_link_still_works(
+    client, two_tenants, db_session, mailer, version
+):
+    token = await invited_token(client, two_tenants, db_session, mailer)
+
+    refused = await accept(client, token, name="Nina New", legal_version=version)
+
+    assert refused.status_code == 422 and refused.json()["detail"] == "legal_version_mismatch"
+    await nothing_joined(db_session, two_tenants.a, "new@example.com")
+    invite_row = await db_session.scalar(select(Invite).where(Invite.tenant_id == two_tenants.a.id))
+    assert invite_row.accepted_at is None
+    assert (await accept(client, token, name="Nina New")).status_code == 200  # the same link
+
+
+async def test_the_legal_version_is_required(client, two_tenants, db_session, mailer):
+    token = await invited_token(client, two_tenants, db_session, mailer)
+
+    response = await client.post(
+        "/invites/accept", json={"token": token, "password": GOOD, "name": "Nina New"}
+    )
+
+    assert response.status_code == 422
+    await nothing_joined(db_session, two_tenants.a, "new@example.com")

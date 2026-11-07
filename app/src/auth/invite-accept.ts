@@ -4,9 +4,10 @@ import type { Translator } from "@/i18n/translate";
 
 import { canReset, PROBLEMS, type ResetOutcome } from "./password";
 
-/** A new account needs a name and the new password twice; an existing one only its current password. */
-export const canAccept = (hasAccount: boolean, name: string, password: string, repeat: string) =>
-  hasAccount ? password !== "" : name.trim() !== "" && canReset(password, repeat);
+/** Joining needs the legal documents agreed to; a new account also needs a name and the new password twice,
+ * an existing one only its current password. */
+export const canAccept = (hasAccount: boolean, name: string, password: string, repeat: string, agreed: boolean) =>
+  agreed && (hasAccount ? password !== "" : name.trim() !== "" && canReset(password, repeat));
 
 /** Emails are compared the way the API compares them: trimmed and lowercased. */
 export const sameEmail = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
@@ -17,7 +18,8 @@ export type AcceptFailure =
   | "nameRequired"
   | "wrongPassword"
   | "alreadyMember"
-  | "accountConflict";
+  | "accountConflict"
+  | "legalChanged";
 
 /** What a refused `POST /invites/accept` is called, from the status and the `detail` code. */
 export function acceptOutcome(status: number, detail: unknown): AcceptFailure {
@@ -26,6 +28,7 @@ export function acceptOutcome(status: number, detail: unknown): AcceptFailure {
   if (status === 409 && detail === "already_member") return "alreadyMember";
   if (status === 409 && detail === "account_conflict") return "accountConflict";
   if (status === 422 && detail === "name_required") return "nameRequired";
+  if (status === 422 && detail === "legal_version_mismatch") return "legalChanged";
   if (status === 422 && typeof detail === "string" && detail in PROBLEMS) return PROBLEMS[detail] as AcceptFailure;
   return "error";
 }
@@ -53,6 +56,8 @@ export function acceptMessage(t: Translator, outcome: AcceptFailure): string {
       return t("invitePage.alreadyMember");
     case "accountConflict":
       return t("invitePage.accountConflict");
+    case "legalChanged":
+      return t("invitePage.legalChanged");
     case "linkDead":
       return t("invitePage.linkDead");
     case "unreachable":

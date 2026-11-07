@@ -3,6 +3,10 @@
     "schemas": {
       "AcceptIn": {
         "properties": {
+          "legal_version": {
+            "title": "Legal Version",
+            "type": "string"
+          },
           "name": {
             "anyOf": [
               {
@@ -27,7 +31,8 @@
         },
         "required": [
           "token",
-          "password"
+          "password",
+          "legal_version"
         ],
         "title": "AcceptIn",
         "type": "object"
@@ -466,6 +471,30 @@
           "expires_at"
         ],
         "title": "InviteOut",
+        "type": "object"
+      },
+      "LegalOut": {
+        "description": "The documents people agree to, and which version of them is current.",
+        "properties": {
+          "privacy_url": {
+            "title": "Privacy Url",
+            "type": "string"
+          },
+          "terms_url": {
+            "title": "Terms Url",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "terms_url",
+          "privacy_url"
+        ],
+        "title": "LegalOut",
         "type": "object"
       },
       "LoginRequest": {
@@ -3502,7 +3531,7 @@
     },
     "/invites/accept": {
       "post": {
-        "description": "Use the link from an invite email. No login: the one-time token is the credential.\n\nA token that is unknown, expired or already used is the same `404 invite_not_found`. If the\ninvited email has no account, `name` and a `password` that follows the password rules create\none (`422 name_required`, `password_too_short`, `password_too_long`, `password_needs_lowercase`,\n`password_needs_uppercase`, `password_needs_digit`, `password_needs_symbol`);\nif it has one, its current `password` is checked like a login (`401 invalid_credentials`).\nEither way the person joins the studio in the invited role and group and gets login tokens.",
+        "description": "Use the link from an invite email. No login: the one-time token is the credential.\n\nA token that is unknown, expired or already used is the same `404 invite_not_found`. The\n`legal_version` must be the current one (`422 legal_version_mismatch`, and the link\nstays usable); the time and version are stored on the new membership. If the\ninvited email has no account, `name` and a `password` that follows the password rules create\none (`422 name_required`, `password_too_short`, `password_too_long`, `password_needs_lowercase`,\n`password_needs_uppercase`, `password_needs_digit`, `password_needs_symbol`);\nif it has one, its current `password` is checked like a login (`401 invalid_credentials`).\nEither way the person joins the studio in the invited role and group and gets login tokens.",
         "operationId": "accept_invite_invites_accept_post",
         "requestBody": {
           "content": {
@@ -3581,6 +3610,28 @@
         "summary": "Preview Invite",
         "tags": [
           "invites"
+        ]
+      }
+    },
+    "/legal": {
+      "get": {
+        "description": "Where the user agreement and the privacy policy are, and their current version. No login: the\napp shows the links on the invitation screen before anyone has an account, and in Settings after.\nThe pages are hosted online (one source of truth); the app sends the version back to\n`POST /invites/accept` as `legal_version`.",
+        "operationId": "legal_legal_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegalOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Legal",
+        "tags": [
+          "legal"
         ]
       }
     },
