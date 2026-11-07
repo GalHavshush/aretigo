@@ -7,10 +7,11 @@ import {
   useFonts,
 } from "@expo-google-fonts/figtree";
 import { Heebo_400Regular, Heebo_600SemiBold, Heebo_700Bold, Heebo_800ExtraBold } from "@expo-google-fonts/heebo";
-import { Stack } from "expo-router";
+import { Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 
+import { CHOOSER, needsChooser } from "@/auth/entry";
 import { SessionProvider, useSession } from "@/auth/session";
 import { LanguageProvider, useLanguage } from "@/i18n/use-language";
 import { WeekStartProvider, useWeekStart } from "@/schedule/use-week-start";
@@ -46,6 +47,16 @@ function Navigator() {
   useEffect(() => {
     if (ready) SplashScreen.hide();
   }, [ready]);
+
+  // No studio chosen (after signing in with several, or "Switch"): the schedule screens are gone and the router
+  // would land on whatever is left, so send the person to the chooser.
+  const router = useRouter();
+  const pathname = usePathname();
+  const { token } = useGlobalSearchParams<{ token?: string }>();
+  const stray = ready && needsChooser(status === "signedIn", studio !== null, pathname, !!token);
+  useEffect(() => {
+    if (stray) router.replace(CHOOSER);
+  }, [stray, router]);
 
   if (!ready) return null;
 
