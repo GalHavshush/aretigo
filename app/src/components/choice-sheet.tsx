@@ -8,7 +8,7 @@ import { useT } from "@/i18n/use-language";
 type Props<T extends string> = {
   title: string;
   options: { value: T; label: string }[];
-  selected: T;
+  selected?: T; // none: a plain menu of actions
   onPick: (value: T) => void;
   onClose: () => void;
 };
