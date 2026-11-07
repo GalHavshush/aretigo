@@ -1,17 +1,21 @@
 import uuid
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.auth import TokenResponse, issue_refresh_token, lock_user, revoke_all_families
 from app.db import get_session
 from app.deletion import delete_account
 from app.deps import CurrentUser
-from app.models import Membership, Participant, Tenant
-from app.security import verify_password
+from app.models import Membership, Participant, Tenant, User
+from app.password_rules import password_problem
+from app.security import create_access_token, hash_password, verify_password
+from app.text import NoNul
 
 router = APIRouter(tags=["me"])
 
@@ -79,6 +83,73 @@ async def me(
 
 class DeleteAccountRequest(BaseModel):
     password: str
+
+
+class ProfileIn(BaseModel):
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), NoNul
+    ]
+
+
+@router.patch("/me")
+async def update_me(
+    body: ProfileIn, user: CurrentUser, session: Annotated[AsyncSession, Depends(get_session)]
+) -> MeResponse:
+    """Change the logged-in user's own name. Returns the profile as `GET /me` does.
+
+    Only the account's name changes. The name each studio recorded for them (their participant)
+    stays, so notes and timelines read the same as before. A blank or over-long name is `422`.
+    """
+    user.name = body.name
+    # Built before the commit: commit expires `user`, and reading it afterwards would query.
+    profile = await me(user, session)
+    await session.commit()
+    return profile
+
+
+class ChangePasswordIn(BaseModel):
+    current_password: str
+    new_password: str
+
+
+@router.put("/me/password")
+async def change_password(
+    body: ChangePasswordIn,
+    user: CurrentUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> TokenResponse:
+    """Change the logged-in user's own password, confirmed with the current one.
+
+    Every login of the account ends (all devices), and this device gets a fresh pair of tokens in
+    the answer so the person stays signed in here. A wrong current password is
+    `403 invalid_password`; an account without a password cannot be confirmed
+    (`409 reauthentication_unavailable`); a new password that breaks the rules is `422` with the
+    code from `password_rules.py`, and `422 password_unchanged` when it equals the current one.
+    """
+    if user.password_hash is None:
+        raise HTTPException(status_code=409, detail="reauthentication_unavailable")
+    # Argon2 is deliberately slow: off the event loop, as login does.
+    if not await run_in_threadpool(verify_password, body.current_password, user.password_hash):
+        raise HTTPException(status_code=403, detail="invalid_password")
+    if body.new_password == body.current_password:
+        raise HTTPException(status_code=422, detail="password_unchanged")
+    if problem := password_problem(body.new_password):
+        raise HTTPException(status_code=422, detail=problem)
+
+    new_hash = await run_in_threadpool(hash_password, body.new_password)
+    # The user lock makes a login or refresh in flight take turns with this (see `login`): one that
+    # checked the old password waits here, then finds the new hash and is refused.
+    await lock_user(session, user.id)
+    # Two changes at once: the second must have checked against the password the first replaced.
+    stored = await session.scalar(select(User.password_hash).where(User.id == user.id))
+    if stored != user.password_hash:
+        raise HTTPException(status_code=403, detail="invalid_password")
+    user.password_hash = new_hash
+    await revoke_all_families(session, user.id, datetime.now(UTC))
+    user_id = user.id
+    refresh_token = await issue_refresh_token(session, user_id)
+    await session.commit()
+    return TokenResponse(access_token=create_access_token(user_id), refresh_token=refresh_token)
 
 
 @router.delete("/me", status_code=204)

@@ -112,6 +112,24 @@
         "title": "Attendee",
         "type": "object"
       },
+      "ChangePasswordIn": {
+        "properties": {
+          "current_password": {
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_password": {
+            "title": "New Password",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ],
+        "title": "ChangePasswordIn",
+        "type": "object"
+      },
       "ClassCounts": {
         "properties": {
           "came": {
@@ -1000,6 +1018,21 @@
           "has_account"
         ],
         "title": "PreviewOut",
+        "type": "object"
+      },
+      "ProfileIn": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProfileIn",
         "type": "object"
       },
       "Queue": {
@@ -3820,6 +3853,98 @@
           }
         ],
         "summary": "Me",
+        "tags": [
+          "me"
+        ]
+      },
+      "patch": {
+        "description": "Change the logged-in user's own name. Returns the profile as `GET /me` does.\n\nOnly the account's name changes. The name each studio recorded for them (their participant)\nstays, so notes and timelines read the same as before. A blank or over-long name is `422`.",
+        "operationId": "update_me_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProfileIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Me",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/me/password": {
+      "put": {
+        "description": "Change the logged-in user's own password, confirmed with the current one.\n\nEvery login of the account ends (all devices), and this device gets a fresh pair of tokens in\nthe answer so the person stays signed in here. A wrong current password is\n`403 invalid_password`; an account without a password cannot be confirmed\n(`409 reauthentication_unavailable`); a new password that breaks the rules is `422` with the\ncode from `password_rules.py`, and `422 password_unchanged` when it equals the current one.",
+        "operationId": "change_password_me_password_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Password",
         "tags": [
           "me"
         ]
