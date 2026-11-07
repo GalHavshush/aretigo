@@ -3759,6 +3759,54 @@
         ]
       }
     },
+    "/members/me": {
+      "delete": {
+        "description": "Leave this studio. Any member, coach or owner. You are treated as a deleted user here and\nnowhere else, exactly as when an owner removes you: the coaching notes about you are erased,\nyour upcoming bookings cancelled (the waitlist moves up), your participant is renamed \"Deleted\nuser\" and detached from your account (past attendance and class reports stay, anonymously) and\nyour membership goes. Your account and your other studios are untouched.\n\nThe only owner cannot leave (`409 last_owner`): make someone else an owner first. A coach with\nan upcoming class or a running series is `409 coach_has_upcoming_classes`: give those classes\nto another coach first.",
+        "operationId": "leave_studio_members_me_delete",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Leave Studio",
+        "tags": [
+          "members"
+        ]
+      }
+    },
     "/members/{user_id}": {
       "delete": {
         "description": "Remove someone from this studio. Owner only. They are treated as a deleted user here and\nnowhere else: the coaching notes about them are erased, their upcoming bookings cancelled (the\nwaitlist moves up), their participant is renamed \"Deleted user\" and detached from the account\n(past attendance and class reports stay, anonymously) and their membership goes. Their account\nand their other studios are untouched. A new invite later starts them as a new participant.\n\nSomeone who is not a member of this studio is `404 member_not_found`. You cannot remove\nyourself (`409 cannot_remove_yourself`). The only owner cannot be removed (`409 last_owner`),\nwhich only comes up when two owners remove each other at the same moment. A coach with an\nupcoming class or a running series is `409 coach_has_upcoming_classes`.",

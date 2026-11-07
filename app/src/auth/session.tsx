@@ -12,6 +12,7 @@ import { api, setAccessToken, setSessionExpiredListener, setTenantId } from "@/a
 import type { components } from "@/api/schema";
 
 import { deleteOutcome, type DeleteOutcome } from "./delete-account";
+import { leaveOutcome, type LeaveOutcome } from "./leave-studio";
 import { clearTenantId, loadTenantId, saveTenantId } from "./tenant-id";
 import { clearTokens, loadTokens, saveTokens } from "./tokens";
 
@@ -39,7 +40,10 @@ type Session = {
   user: Me | null;
   studio: Studio | null;
   selectStudio: (id: string) => Promise<SelectResult>;
+  // Goes back to the studio chooser, still a member of the studio (not the same as `leaveForGood`).
   leaveStudio: () => Promise<void>;
+  // Leaves the current studio for good (the account stays); on success the app is out of it.
+  leaveForGood: () => Promise<LeaveOutcome>;
   signIn: (email: string, password: string) => Promise<SignInResult>;
   // Starts the session from tokens the API already handed out (accepting an invitation returns them).
   signInWithTokens: (access: string, refresh: string) => Promise<SignInResult>;
@@ -211,6 +215,27 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const leaveForGood = useCallback(async (): Promise<LeaveOutcome> => {
+    if (!user || !studio) return "error";
+    try {
+      const { error, response } = await api.DELETE("/members/me");
+      if (!response.ok) {
+        return leaveOutcome(response.status, (error as { detail?: unknown } | undefined)?.detail);
+      }
+    } catch {
+      return "unreachable"; // fetch throws when there is no answer at all
+    }
+    // No other studio left: nothing to choose, so the way out is the sign-in screen.
+    const memberships = user.memberships.filter((m) => m.tenant.id !== studio.id);
+    if (memberships.length === 0) {
+      await signOut();
+      return "ok";
+    }
+    setUser({ ...user, memberships });
+    await leaveStudio();
+    return "ok";
+  }, [user, studio, leaveStudio, signOut]);
+
   const deleteAccount = useCallback(async (password: string): Promise<DeleteOutcome> => {
     try {
       const { error, response } = await api.DELETE("/me", { body: { password } });
@@ -232,8 +257,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, studio, selectStudio, leaveStudio, signIn, signInWithTokens, signOut, deleteAccount }),
-    [status, user, studio, selectStudio, leaveStudio, signIn, signInWithTokens, signOut, deleteAccount],
+    () => ({ status, user, studio, selectStudio, leaveStudio, leaveForGood, signIn, signInWithTokens, signOut, deleteAccount }),
+    [status, user, studio, selectStudio, leaveStudio, leaveForGood, signIn, signInWithTokens, signOut, deleteAccount],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
