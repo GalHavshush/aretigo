@@ -481,6 +481,39 @@ export interface paths {
         delete: operations["delete_me_me_delete"];
         options?: never;
         head?: never;
+        /**
+         * Update Me
+         * @description Change the logged-in user's own name. Returns the profile as `GET /me` does.
+         *
+         *     Only the account's name changes. The name each studio recorded for them (their participant)
+         *     stays, so notes and timelines read the same as before. A blank or over-long name is `422`.
+         */
+        patch: operations["update_me_me_patch"];
+        trace?: never;
+    };
+    "/me/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change Password
+         * @description Change the logged-in user's own password, confirmed with the current one.
+         *
+         *     Every login of the account ends (all devices), and this device gets a fresh pair of tokens in
+         *     the answer so the person stays signed in here. A wrong current password is
+         *     `403 invalid_password`; an account without a password cannot be confirmed
+         *     (`409 reauthentication_unavailable`); a new password that breaks the rules is `422` with the
+         *     code from `password_rules.py`, and `422 password_unchanged` when it equals the current one.
+         */
+        put: operations["change_password_me_password_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
         patch?: never;
         trace?: never;
     };
@@ -1289,6 +1322,13 @@ export interface components {
              */
             participant_id: string;
         };
+        /** ChangePasswordIn */
+        ChangePasswordIn: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
+        };
         /** ClassCounts */
         ClassCounts: {
             /** Came */
@@ -1645,6 +1685,11 @@ export interface components {
             role: string;
             /** Studio Name */
             studio_name: string;
+        };
+        /** ProfileIn */
+        ProfileIn: {
+            /** Name */
+            name: string;
         };
         /** Queue */
         Queue: {
@@ -3069,6 +3114,72 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_me_me_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProfileIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_password_me_password_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePasswordIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
+                };
             };
             /** @description Validation Error */
             422: {
