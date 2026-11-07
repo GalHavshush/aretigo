@@ -605,6 +605,56 @@ export interface paths {
          */
         get: operations["search_participants_participants_get"];
         put?: never;
+        /**
+         * Add Walk In
+         * @description Add someone who has no account yet (a trial visitor, a drop-in, a member who never installs
+         *     the app), so their attendance and notes can be recorded. Coaches and owners. The email is
+         *     optional; it is where an owner can invite them later. A group of another studio is
+         *     `422 invalid_group`. Several people may share a name: nothing is checked.
+         */
+        post: operations["add_walk_in_participants_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/participants/walk-ins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Walk Ins
+         * @description The studio's people without an account, by name. Coaches and owners; only an owner sees the
+         *     emails. Someone an owner removed (their row is also without an account) is not a walk-in.
+         */
+        get: operations["list_walk_ins_participants_walk_ins_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/participants/{participant_id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Walk In Email
+         * @description Fill in or change a walk-in's email, so the owner can invite them. Owner only. Only a
+         *     walk-in has one: anyone else (an account, a removed person, another studio's participant,
+         *     a missing id) is the same `404 participant_not_found`.
+         */
+        put: operations["set_walk_in_email_participants__participant_id__email_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -1302,6 +1352,14 @@ export interface components {
         DeleteAccountRequest: {
             /** Password */
             password: string;
+        };
+        /** EmailIn */
+        EmailIn: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
         };
         /** ExtendOut */
         ExtendOut: {
@@ -2290,6 +2348,35 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** WalkInIn */
+        WalkInIn: {
+            /** Email */
+            email?: string | null;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /** Name */
+            name: string;
+        };
+        /** WalkInOut */
+        WalkInOut: {
+            /** Email */
+            email: string | null;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -3142,6 +3229,109 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ParticipantHit"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_walk_in_participants_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalkInIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkInOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_walk_ins_participants_walk_ins_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkInOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_walk_in_email_participants__participant_id__email_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalkInOut"];
                 };
             };
             /** @description Validation Error */

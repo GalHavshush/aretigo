@@ -5,7 +5,7 @@ from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, StringConstraints
+from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -29,6 +29,25 @@ class ParticipantHit(BaseModel):
     id: uuid.UUID
     name: str
     group_id: uuid.UUID
+
+
+class WalkInIn(BaseModel):
+    name: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), NoNul
+    ]
+    group_id: uuid.UUID
+    email: EmailStr | None = None
+
+
+class WalkInOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    group_id: uuid.UUID
+    email: str | None  # owners only: a coach needs a name to find someone, not their address
+
+
+class EmailIn(BaseModel):
+    email: EmailStr
 
 
 class GroupChange(BaseModel):
@@ -142,6 +161,87 @@ async def search_participants(
         ParticipantHit(id=r.id, name=r.name, group_id=r.group_id)
         for r in await session.execute(hits)
     ]
+
+
+def walk_in_out(person: Participant, show_email: bool) -> WalkInOut:
+    return WalkInOut(
+        id=person.id,
+        name=person.name,
+        group_id=person.group_id,
+        email=person.email if show_email else None,
+    )
+
+
+@router.post("", status_code=201)
+async def add_walk_in(
+    body: WalkInIn,
+    ctx: CoachCtx,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> WalkInOut:
+    """Add someone who has no account yet (a trial visitor, a drop-in, a member who never installs
+    the app), so their attendance and notes can be recorded. Coaches and owners. The email is
+    optional; it is where an owner can invite them later. A group of another studio is
+    `422 invalid_group`. Several people may share a name: nothing is checked."""
+    group = await session.scalar(
+        select(Group.id).where(Group.id == body.group_id, Group.tenant_id == ctx.tenant_id)
+    )
+    if group is None:
+        raise HTTPException(status_code=422, detail="invalid_group")
+    person = Participant(
+        tenant_id=ctx.tenant_id,
+        name=body.name,
+        group_id=group,
+        email=body.email.lower() if body.email else None,
+    )
+    session.add(person)
+    await session.flush()
+    result = walk_in_out(person, show_email=ctx.role == "owner")
+    await session.commit()
+    return result
+
+
+@router.get("/walk-ins")
+async def list_walk_ins(
+    ctx: CoachCtx, session: Annotated[AsyncSession, Depends(get_session)]
+) -> list[WalkInOut]:
+    """The studio's people without an account, by name. Coaches and owners; only an owner sees the
+    emails. Someone an owner removed (their row is also without an account) is not a walk-in."""
+    rows = await session.scalars(
+        select(Participant)
+        .where(
+            Participant.tenant_id == ctx.tenant_id,
+            Participant.user_id.is_(None),
+            Participant.removed_at.is_(None),
+        )
+        .order_by(Participant.name, Participant.id)
+    )
+    return [walk_in_out(row, show_email=ctx.role == "owner") for row in rows]
+
+
+@router.put("/{participant_id}/email")
+async def set_walk_in_email(
+    participant_id: uuid.UUID,
+    body: EmailIn,
+    ctx: OwnerCtx,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> WalkInOut:
+    """Fill in or change a walk-in's email, so the owner can invite them. Owner only. Only a
+    walk-in has one: anyone else (an account, a removed person, another studio's participant,
+    a missing id) is the same `404 participant_not_found`."""
+    person = await session.scalar(
+        select(Participant).where(
+            Participant.id == participant_id,
+            Participant.tenant_id == ctx.tenant_id,
+            Participant.user_id.is_(None),
+            Participant.removed_at.is_(None),
+        )
+    )
+    if person is None:
+        raise HTTPException(status_code=404, detail="participant_not_found")
+    person.email = body.email.lower()
+    result = walk_in_out(person, show_email=True)
+    await session.commit()
+    return result
 
 
 @router.put("/{participant_id}/group")
