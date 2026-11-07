@@ -495,3 +495,29 @@ class PasswordReset(Base):
     # NULL = still pending. Set when the new password is chosen (51b).
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class EmailChange(Base):
+    """A one-time link, mailed to a NEW address, that proves the person owns it before their
+    account's email changes (step 58b). Same shape as `PasswordReset`: only the SHA-256 hash of the
+    token is stored, a user has at most one pending (unused) change and asking again replaces it,
+    and used rows stay as a record."""
+
+    __tablename__ = "email_changes"
+    __table_args__ = (
+        Index(
+            "uq_email_changes_pending_user",
+            "user_id",
+            unique=True,
+            postgresql_where=text("used_at IS NULL"),
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    # Lowercased, like users.email.
+    new_email: Mapped[str]
+    token_hash: Mapped[str] = mapped_column(unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

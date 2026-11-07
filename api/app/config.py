@@ -19,6 +19,8 @@ class Settings(BaseSettings):
     invite_link_base: str = "aretigo://invite"
     # Same idea for the password-reset email; the token is added as `?token=...`.
     reset_link_base: str = "aretigo://reset-password"
+    # And for the mail that confirms a new email address (step 58b).
+    email_change_link_base: str = "aretigo://confirm-email"
     # The legal documents people agree to when they join (step 55): the pages live online, one source of
     # truth, and the app only links to them. Change the text there, then change `legal_version` here:
     # older sign-ups keep the version they agreed to, new ones must agree to the current one.

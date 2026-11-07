@@ -11,6 +11,7 @@ from app.auth import router as auth_router
 from app.bookings import router as bookings_router
 from app.class_types import router as class_types_router
 from app.db import get_session
+from app.email_change import router as email_change_router
 from app.groups import router as groups_router
 from app.invites import router as invites_router
 from app.legal import router as legal_router
@@ -43,6 +44,7 @@ app.include_router(staff_router)  # who can teach: the owner's coach picker
 app.include_router(invites_router)  # inviting people by email
 app.include_router(legal_router)  # where the user agreement and privacy policy are
 app.include_router(password_reset_router)  # forgotten passwords, by email
+app.include_router(email_change_router)  # changing your own email, confirmed from the new address
 app.include_router(members_router)  # who is in the studio, and their roles
 app.include_router(participants_router)  # what the studio knows about a participant
 app.include_router(timeline_router)  # a participant's history, class by class
