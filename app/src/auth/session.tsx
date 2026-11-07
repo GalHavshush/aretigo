@@ -41,6 +41,8 @@ type Session = {
   selectStudio: (id: string) => Promise<SelectResult>;
   leaveStudio: () => Promise<void>;
   signIn: (email: string, password: string) => Promise<SignInResult>;
+  // Starts the session from tokens the API already handed out (accepting an invitation returns them).
+  signInWithTokens: (access: string, refresh: string) => Promise<SignInResult>;
   signOut: () => Promise<void>;
   // Deletes the account for good, confirmed with the password; on success the app is signed out.
   deleteAccount: (password: string) => Promise<DeleteOutcome>;
@@ -145,12 +147,10 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     };
   }, [enterStudioAutomatically]);
 
-  const signIn = useCallback(async (email: string, password: string): Promise<SignInResult> => {
+  const signInWithTokens = useCallback(async (access: string, refresh: string): Promise<SignInResult> => {
     try {
-      const { data, response } = await api.POST("/auth/login", { body: { email, password } });
-      if (!data) return response.status === 401 || response.status === 422 ? "invalid" : "error";
-      await saveTokens({ access: data.access_token, refresh: data.refresh_token });
-      setAccessToken(data.access_token);
+      await saveTokens({ access, refresh });
+      setAccessToken(access);
       const me = await fetchMe();
       if (typeof me === "string") {
         setAccessToken(null);
@@ -165,6 +165,16 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       return "unreachable"; // fetch throws when there is no answer at all
     }
   }, [enterStudioAutomatically]);
+
+  const signIn = useCallback(async (email: string, password: string): Promise<SignInResult> => {
+    try {
+      const { data, response } = await api.POST("/auth/login", { body: { email, password } });
+      if (!data) return response.status === 401 || response.status === 422 ? "invalid" : "error";
+      return await signInWithTokens(data.access_token, data.refresh_token);
+    } catch {
+      return "unreachable";
+    }
+  }, [signInWithTokens]);
 
   const selectStudio = useCallback(
     async (id: string): Promise<SelectResult> => {
@@ -222,8 +232,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, studio, selectStudio, leaveStudio, signIn, signOut, deleteAccount }),
-    [status, user, studio, selectStudio, leaveStudio, signIn, signOut, deleteAccount],
+    () => ({ status, user, studio, selectStudio, leaveStudio, signIn, signInWithTokens, signOut, deleteAccount }),
+    [status, user, studio, selectStudio, leaveStudio, signIn, signInWithTokens, signOut, deleteAccount],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

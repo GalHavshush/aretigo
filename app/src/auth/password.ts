@@ -20,7 +20,7 @@ export type ResetOutcome =
   | "unreachable"
   | "error";
 
-const PROBLEMS: Record<string, ResetOutcome> = {
+export const PROBLEMS: Record<string, ResetOutcome> = {
   password_too_short: "tooShort",
   password_too_long: "tooLong",
   password_needs_lowercase: "needsLowercase",
