@@ -19,7 +19,7 @@ export const SEARCH_FROM = 5;
 const plain = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 /** People whose name, or email (only owners are sent one), contains what was typed. Empty search: everyone. */
-export function searchPeople(people: Member[], query: string): Member[] {
+export function searchPeople<T extends { name: string; email?: string | null }>(people: T[], query: string): T[] {
   const wanted = plain(query.trim());
   if (wanted === "") return people;
   return people.filter((m) => plain(m.name).includes(wanted) || plain(m.email ?? "").includes(wanted));
