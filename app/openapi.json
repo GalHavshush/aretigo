@@ -112,6 +112,25 @@
         "title": "Attendee",
         "type": "object"
       },
+      "ChangeEmailIn": {
+        "properties": {
+          "current_password": {
+            "title": "Current Password",
+            "type": "string"
+          },
+          "new_email": {
+            "format": "email",
+            "title": "New Email",
+            "type": "string"
+          }
+        },
+        "required": [
+          "current_password",
+          "new_email"
+        ],
+        "title": "ChangeEmailIn",
+        "type": "object"
+      },
       "ChangePasswordIn": {
         "properties": {
           "current_password": {
@@ -317,24 +336,6 @@
           "group_ids"
         ],
         "title": "ClassTypeOut",
-        "type": "object"
-      },
-      "ConfirmIn": {
-        "properties": {
-          "password": {
-            "title": "Password",
-            "type": "string"
-          },
-          "token": {
-            "title": "Token",
-            "type": "string"
-          }
-        },
-        "required": [
-          "token",
-          "password"
-        ],
-        "title": "ConfirmIn",
         "type": "object"
       },
       "DeleteAccountRequest": {
@@ -2722,6 +2723,37 @@
         ],
         "title": "WalkInOut",
         "type": "object"
+      },
+      "app__email_change__ConfirmIn": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "ConfirmIn",
+        "type": "object"
+      },
+      "app__password_reset__ConfirmIn": {
+        "properties": {
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "password"
+        ],
+        "title": "ConfirmIn",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -2901,7 +2933,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ConfirmIn"
+                "$ref": "#/components/schemas/app__password_reset__ConfirmIn"
               }
             }
           },
@@ -3898,6 +3930,86 @@
           }
         ],
         "summary": "Update Me",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/me/email": {
+      "post": {
+        "description": "Mail a one-time link to the new address; the account's email changes only when it is opened.\n\nConfirmed with the current password: a wrong one is `403 invalid_password`, and an account\nwithout a password cannot confirm (`409 reauthentication_unavailable`). An address that is the\ncurrent one is `422 email_unchanged`; one that already belongs to an account is\n`409 email_taken` (the caller is logged in and has proven the password, so saying so is\nacceptable). Asking again replaces the earlier link. The link expires in 1 hour. A failed send\nis `502 email_failed` and leaves nothing behind.",
+        "operationId": "request_email_change_me_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeEmailIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Request Email Change",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/me/email/confirm": {
+      "post": {
+        "description": "Open the link from the new address: the account's email becomes that address.\n\nNo login: the one-time token is the credential. A token that is unknown, expired, already\nused or replaced by a newer request is the same `404 email_change_not_found`, and so is one\nwhose account has been deleted since. An address that was taken by someone else meanwhile is\n`409 email_taken` and the link stays unused. On success the email is replaced, the link is\nused up and every login of the account is ended (all devices); the person signs in again with\nthe new address.",
+        "operationId": "confirm_email_change_me_email_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__email_change__ConfirmIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Email Change",
         "tags": [
           "me"
         ]

@@ -491,6 +491,60 @@ export interface paths {
         patch: operations["update_me_me_patch"];
         trace?: never;
     };
+    "/me/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request Email Change
+         * @description Mail a one-time link to the new address; the account's email changes only when it is opened.
+         *
+         *     Confirmed with the current password: a wrong one is `403 invalid_password`, and an account
+         *     without a password cannot confirm (`409 reauthentication_unavailable`). An address that is the
+         *     current one is `422 email_unchanged`; one that already belongs to an account is
+         *     `409 email_taken` (the caller is logged in and has proven the password, so saying so is
+         *     acceptable). Asking again replaces the earlier link. The link expires in 1 hour. A failed send
+         *     is `502 email_failed` and leaves nothing behind.
+         */
+        post: operations["request_email_change_me_email_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/email/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm Email Change
+         * @description Open the link from the new address: the account's email becomes that address.
+         *
+         *     No login: the one-time token is the credential. A token that is unknown, expired, already
+         *     used or replaced by a newer request is the same `404 email_change_not_found`, and so is one
+         *     whose account has been deleted since. An address that was taken by someone else meanwhile is
+         *     `409 email_taken` and the link stays unused. On success the email is replaced, the link is
+         *     used up and every login of the account is ended (all devices); the person signs in again with
+         *     the new address.
+         */
+        post: operations["confirm_email_change_me_email_confirm_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/password": {
         parameters: {
             query?: never;
@@ -1322,6 +1376,16 @@ export interface components {
              */
             participant_id: string;
         };
+        /** ChangeEmailIn */
+        ChangeEmailIn: {
+            /** Current Password */
+            current_password: string;
+            /**
+             * New Email
+             * Format: email
+             */
+            new_email: string;
+        };
         /** ChangePasswordIn */
         ChangePasswordIn: {
             /** Current Password */
@@ -1386,13 +1450,6 @@ export interface components {
             id: string;
             /** Name */
             name: string;
-        };
-        /** ConfirmIn */
-        ConfirmIn: {
-            /** Password */
-            password: string;
-            /** Token */
-            token: string;
         };
         /** DeleteAccountRequest */
         DeleteAccountRequest: {
@@ -2423,6 +2480,18 @@ export interface components {
             /** Name */
             name: string;
         };
+        /** ConfirmIn */
+        app__email_change__ConfirmIn: {
+            /** Token */
+            token: string;
+        };
+        /** ConfirmIn */
+        app__password_reset__ConfirmIn: {
+            /** Password */
+            password: string;
+            /** Token */
+            token: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2539,7 +2608,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["ConfirmIn"];
+                "application/json": components["schemas"]["app__password_reset__ConfirmIn"];
             };
         };
         responses: {
@@ -3147,6 +3216,70 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["MeResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_email_change_me_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangeEmailIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_email_change_me_email_confirm_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__email_change__ConfirmIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
