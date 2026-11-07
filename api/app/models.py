@@ -437,6 +437,12 @@ class Invite(Base):
             ["groups.tenant_id", "groups.id"],
             name="fk_invites_group_same_tenant",
         ),
+        # The walk-in this invite links to is one of this studio's own (a NULL is not checked).
+        ForeignKeyConstraint(
+            ["tenant_id", "participant_id"],
+            ["participants.tenant_id", "participants.id"],
+            name="fk_invites_participant_same_tenant",
+        ),
         # One pending invite per studio and email, enforced by the database so two simultaneous
         # invites cannot both succeed. tenant_id leads, so it also serves "this studio's invites".
         Index(
@@ -454,6 +460,9 @@ class Invite(Base):
     email: Mapped[str]
     role: Mapped[str]
     group_id: Mapped[uuid.UUID]
+    # Step 57b: the walk-in (a participant without an account) whose history the account takes
+    # over when the invite is accepted; NULL for an invite that creates a new participant.
+    participant_id: Mapped[uuid.UUID | None]
     token_hash: Mapped[str] = mapped_column(unique=True)
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     # NULL = still pending. Set when the person accepts (81b).

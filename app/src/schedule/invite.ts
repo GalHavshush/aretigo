@@ -3,7 +3,8 @@ import type { components } from "@/api/schema";
 import type { Translator } from "@/i18n/translate";
 
 export type InviteBody = components["schemas"]["InviteIn"];
-export type InviteRole = InviteBody["role"];
+// The API leaves the role out only for a walk-in's invite (step 57b); this sheet always sends one.
+export type InviteRole = NonNullable<InviteBody["role"]>;
 
 export const INVITE_ROLES: InviteRole[] = ["member", "coach", "owner"];
 

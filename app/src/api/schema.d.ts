@@ -361,6 +361,12 @@ export interface paths {
          *     resend works. An email that already belongs to a member is `409 already_member`; a group of
          *     another studio is `422 invalid_group`. If the email cannot be sent the invite is not kept
          *     (`502 email_failed`).
+         *
+         *     For a walk-in (step 57b) send their `participant_id`: the email may be left out (the walk-in's
+         *     own is used, `422 email_required` if there is none), the role is member and the group is theirs.
+         *     Accepting then gives the account the walk-in's participant, so their attendance and notes stay.
+         *     A participant that is not a walk-in of this studio is `404 participant_not_found`; inviting the
+         *     same walk-in again replaces their pending link.
          */
         post: operations["create_invite_invites_post"];
         delete?: never;
@@ -1396,21 +1402,14 @@ export interface components {
         };
         /** InviteIn */
         InviteIn: {
-            /**
-             * Email
-             * Format: email
-             */
-            email: string;
-            /**
-             * Group Id
-             * Format: uuid
-             */
-            group_id: string;
-            /**
-             * Role
-             * @enum {string}
-             */
-            role: "owner" | "coach" | "member";
+            /** Email */
+            email?: string | null;
+            /** Group Id */
+            group_id?: string | null;
+            /** Participant Id */
+            participant_id?: string | null;
+            /** Role */
+            role?: ("owner" | "coach" | "member") | null;
         };
         /**
          * InviteOut
@@ -1434,6 +1433,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Participant Id */
+            participant_id: string | null;
             /** Role */
             role: string;
         };
