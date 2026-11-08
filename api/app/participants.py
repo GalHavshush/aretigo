@@ -1,12 +1,13 @@
-"""What the studio knows about a participant. Today: the notes coaches wrote about them."""
+"""What the studio knows about a participant. Today: the notes coaches wrote about them, inside a
+class report (`reports.py`) or on their own, outside any class (here)."""
 
 import uuid
 from datetime import datetime
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, EmailStr, StringConstraints
-from sqlalchemy import select
+from fastapi import APIRouter, Depends, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, EmailStr, StrictBool, StringConstraints
+from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -123,6 +124,123 @@ async def list_notes(
     if staff:
         return [StaffNote.model_validate(row) for row in rows]
     return [MemberNote.model_validate(row) for row in rows]
+
+
+NoteBody = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000), NoNul
+]
+
+
+class NoteIn(BaseModel):
+    body: NoteBody
+    # Fails private: a note is staff-only until a coach shares it.
+    shared_with_member: StrictBool = False
+
+
+class NotePatch(BaseModel):
+    """Only what is sent changes. `body` cannot be set to null or blank (delete the note instead)."""
+
+    body: NoteBody | None = None
+    shared_with_member: StrictBool | None = None
+
+
+async def _known_participant(
+    session: AsyncSession, ctx: TenantContext, participant_id: uuid.UUID
+) -> None:
+    """404 `participant_not_found` for a missing participant or one of another studio."""
+    found = await session.scalar(
+        select(Participant.id).where(
+            Participant.id == participant_id, Participant.tenant_id == ctx.tenant_id
+        )
+    )
+    if found is None:
+        raise HTTPException(status_code=404, detail="participant_not_found")
+
+
+async def _own_free_note(
+    session: AsyncSession, ctx: TenantContext, participant_id: uuid.UUID, note_id: uuid.UUID
+) -> ParticipantNote:
+    """The note to change, locked, or the refusal. Same 404 for a missing note, one about someone
+    else and one of another studio. A note written in a class report is refused (`409`): the
+    report's `PUT` is the only thing that writes those. A coach may change only their own notes;
+    an owner any."""
+    note = await session.scalar(
+        select(ParticipantNote)
+        .where(
+            ParticipantNote.id == note_id,
+            ParticipantNote.participant_id == participant_id,
+            ParticipantNote.tenant_id == ctx.tenant_id,
+        )
+        .with_for_update()
+    )
+    if note is None:
+        raise HTTPException(status_code=404, detail="note_not_found")
+    if note.session_id is not None:
+        raise HTTPException(status_code=409, detail="note_belongs_to_report")
+    if ctx.role != "owner" and note.author_id != ctx.user.id:
+        raise HTTPException(status_code=403, detail="not_your_note")
+    return note
+
+
+@router.post("/{participant_id}/notes", status_code=201)
+async def add_note(
+    participant_id: uuid.UUID,
+    body: NoteIn,
+    ctx: CoachCtx,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> StaffNote:
+    """A coach or owner writes a note about a participant outside any class (`session_id` null),
+    private unless `shared_with_member` is true. The author is the caller. A participant of
+    another studio or a missing one gets `404 participant_not_found`."""
+    await _known_participant(session, ctx, participant_id)
+    note = ParticipantNote(
+        tenant_id=ctx.tenant_id,
+        participant_id=participant_id,
+        session_id=None,
+        author_id=ctx.user.id,
+        body=body.body,
+        shared_with_member=body.shared_with_member,
+    )
+    session.add(note)
+    await session.commit()
+    await session.refresh(note)
+    return StaffNote.model_validate(note)
+
+
+@router.patch("/{participant_id}/notes/{note_id}")
+async def change_note(
+    participant_id: uuid.UUID,
+    note_id: uuid.UUID,
+    body: NotePatch,
+    ctx: CoachCtx,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> StaffNote:
+    """Edit the text and/or the share switch of a note written outside a class. A coach may edit
+    only their own (`403 not_your_note`), an owner any. `409 note_belongs_to_report` for a note
+    written in a class report. A changed note keeps its `created_at`.
+    ponytail: the author stays the original writer when an owner edits; no edit history."""
+    note = await _own_free_note(session, ctx, participant_id, note_id)
+    if body.body is not None:
+        note.body = body.body
+    if body.shared_with_member is not None:
+        note.shared_with_member = body.shared_with_member
+    await session.commit()
+    await session.refresh(note)
+    return StaffNote.model_validate(note)
+
+
+@router.delete("/{participant_id}/notes/{note_id}", status_code=204)
+async def delete_note(
+    participant_id: uuid.UUID,
+    note_id: uuid.UUID,
+    ctx: CoachCtx,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    """Delete a note written outside a class. Same rules as editing one."""
+    note = await _own_free_note(session, ctx, participant_id, note_id)
+    await session.execute(delete(ParticipantNote).where(ParticipantNote.id == note.id))
+    await session.commit()
+    return Response(status_code=204)
 
 
 @router.get("")

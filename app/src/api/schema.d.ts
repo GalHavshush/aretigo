@@ -805,11 +805,44 @@ export interface paths {
          */
         get: operations["list_notes_participants__participant_id__notes_get"];
         put?: never;
-        post?: never;
+        /**
+         * Add Note
+         * @description A coach or owner writes a note about a participant outside any class (`session_id` null),
+         *     private unless `shared_with_member` is true. The author is the caller. A participant of
+         *     another studio or a missing one gets `404 participant_not_found`.
+         */
+        post: operations["add_note_participants__participant_id__notes_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/participants/{participant_id}/notes/{note_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete Note
+         * @description Delete a note written outside a class. Same rules as editing one.
+         */
+        delete: operations["delete_note_participants__participant_id__notes__note_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Change Note
+         * @description Edit the text and/or the share switch of a note written outside a class. A coach may edit
+         *     only their own (`403 not_your_note`), an owner any. `409 note_belongs_to_report` for a note
+         *     written in a class report. A changed note keeps its `created_at`.
+         *     ponytail: the author stays the original writer when an owner edits; no edit history.
+         */
+        patch: operations["change_note_participants__participant_id__notes__note_id__patch"];
         trace?: never;
     };
     "/participants/{participant_id}/timeline": {
@@ -1679,21 +1712,6 @@ export interface components {
             role: string;
             tenant: components["schemas"]["TenantOut"];
         };
-        /** NoteIn */
-        NoteIn: {
-            /** Body */
-            body: string;
-            /**
-             * Participant Id
-             * Format: uuid
-             */
-            participant_id: string;
-            /**
-             * Shared With Member
-             * @default false
-             */
-            shared_with_member: boolean;
-        };
         /** NoteOut */
         NoteOut: {
             /** Body */
@@ -1705,6 +1723,16 @@ export interface components {
             participant_id: string;
             /** Shared With Member */
             shared_with_member: boolean;
+        };
+        /**
+         * NotePatch
+         * @description Only what is sent changes. `body` cannot be set to null or blank (delete the note instead).
+         */
+        NotePatch: {
+            /** Body */
+            body?: string | null;
+            /** Shared With Member */
+            shared_with_member?: boolean | null;
         };
         /** ParticipantGroup */
         ParticipantGroup: {
@@ -1807,7 +1835,7 @@ export interface components {
             /** Needs Work */
             needs_work?: string | null;
             /** Notes */
-            notes?: components["schemas"]["NoteIn"][] | null;
+            notes?: components["schemas"]["app__reports__NoteIn"][] | null;
             /** Observations */
             observations?: string | null;
             /** Summary */
@@ -2517,12 +2545,37 @@ export interface components {
             /** Token */
             token: string;
         };
+        /** NoteIn */
+        app__participants__NoteIn: {
+            /** Body */
+            body: string;
+            /**
+             * Shared With Member
+             * @default false
+             */
+            shared_with_member: boolean;
+        };
         /** ConfirmIn */
         app__password_reset__ConfirmIn: {
             /** Password */
             password: string;
             /** Token */
             token: string;
+        };
+        /** NoteIn */
+        app__reports__NoteIn: {
+            /** Body */
+            body: string;
+            /**
+             * Participant Id
+             * Format: uuid
+             */
+            participant_id: string;
+            /**
+             * Shared With Member
+             * @default false
+             */
+            shared_with_member: boolean;
         };
     };
     responses: never;
@@ -3679,6 +3732,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffNote"][] | components["schemas"]["MemberNote"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    add_note_participants__participant_id__notes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                participant_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["app__participants__NoteIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffNote"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_note_participants__participant_id__notes__note_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                participant_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_note_participants__participant_id__notes__note_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path: {
+                participant_id: string;
+                note_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NotePatch"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffNote"];
                 };
             };
             /** @description Validation Error */
