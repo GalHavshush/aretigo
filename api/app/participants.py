@@ -90,13 +90,14 @@ def _staff_note(note: ParticipantNote, author_name: str) -> StaffNote:
 
 class MemberNote(BaseModel):
     """A note as the member it is about sees it. Only shared notes ever reach this model, so it has
-    no flag, and no author: the member needs neither."""
+    no flag and no author id. The author's name is shown, so every note is signed."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
     session_id: uuid.UUID | None
     body: str
+    author_name: str
     created_at: datetime
 
 
@@ -110,8 +111,8 @@ async def list_notes(
 
     - **Coach or owner:** every note about any participant of the studio (any coach reads all
       notes), with who wrote each and whether it is shared.
-    - **Member:** only their own participant, and only the notes a coach shared with them, without
-      author or flag. The filter is in the query, so a private note is never even fetched.
+    - **Member:** only their own participant, and only the notes a coach shared with them, with the
+      author's name but no author id or flag. The filter is in the query, so a private note is never even fetched.
 
     A participant of another studio, a missing one, and (for a member) anyone but themselves all
     get the same `404 participant_not_found`, so ids cannot be probed. A member with nothing shared
@@ -139,7 +140,10 @@ async def list_notes(
     rows = (await session.execute(notes)).all()
     if staff:
         return [_staff_note(note, author) for note, author in rows]
-    return [MemberNote.model_validate(note) for note, _ in rows]
+    return [
+        MemberNote(id=n.id, session_id=n.session_id, body=n.body, author_name=a, created_at=n.created_at)
+        for n, a in rows
+    ]
 
 
 NoteBody = Annotated[

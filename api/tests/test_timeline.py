@@ -250,7 +250,7 @@ async def test_a_deleted_author_reads_as_deleted_user(client, two_tenants, db_se
     assert shown["author_name"] == DELETED_NAME
 
 
-async def test_a_members_notes_never_carry_an_author_name(client, two_tenants, db_session):
+async def test_a_members_notes_carry_the_author_name_only(client, two_tenants, db_session):
     a = two_tenants.a
     sid = await a_session(db_session, a)
     maya = await participant(db_session, a, "member")
@@ -258,11 +258,13 @@ async def test_a_members_notes_never_carry_an_author_name(client, two_tenants, d
 
     response = await get(client, two_tenants, a, "member", maya)
 
-    assert "coach of studio-a" not in response.text
-    assert "author" not in response.text
+    note_ = response.json()["items"][0]["notes"][0]
+    assert note_["author_name"] == "coach of studio-a"
+    assert "author_id" not in note_
+    assert "@" not in response.text
 
 
-async def test_a_member_sees_shared_notes_without_author_or_flag(client, two_tenants, db_session):
+async def test_a_member_sees_shared_notes_with_author_name_but_no_flag(client, two_tenants, db_session):
     a = two_tenants.a
     first, second = await a_session(db_session, a, day=1), await a_session(db_session, a, day=2)
     maya = await participant(db_session, a, "member")
@@ -274,7 +276,7 @@ async def test_a_member_sees_shared_notes_without_author_or_flag(client, two_ten
 
     newer, older = response.json()["items"]
     assert (newer["session_id"], newer["booking"]) == (str(second), None)
-    assert [set(n) for n in newer["notes"]] == [{"id", "body", "created_at"}]
+    assert [set(n) for n in newer["notes"]] == [{"id", "body", "author_name", "created_at"}]
     assert newer["notes"][0]["body"] == "For Maya: great work!"
     assert older["notes"] == []
 

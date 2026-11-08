@@ -10,7 +10,7 @@ import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
 import { formatDay, formatTime, startOfDay } from "@/schedule/time";
-import { entryStatus, sharedNotes, statusLabel } from "@/schedule/timeline";
+import { entryStatus, noteMeta, sharedNotes, statusLabel } from "@/schedule/timeline";
 import { useNow } from "@/schedule/use-now";
 import { useTimeline } from "@/schedule/use-timeline";
 import { radius, space } from "@/theme/tokens";
@@ -76,7 +76,12 @@ export default function ClassSummary() {
             <View style={[styles.card, styles.note, { backgroundColor: colors.surface, borderColor: colors.accent }]}>
               <Text variant="eyebrow">{t("summary.note")}</Text>
               {notes.map((n) => (
-                <Text key={n.id} content>{n.body}</Text>
+                <View key={n.id} style={styles.line}>
+                  <Text content>{n.body}</Text>
+                  <Text variant="caption" color="textMuted">
+                    {noteMeta(t, n)}
+                  </Text>
+                </View>
               ))}
             </View>
             <Text variant="label" color="textMuted" style={styles.hint}>
@@ -94,5 +99,6 @@ const styles = StyleSheet.create({
   body: { padding: space.xl, gap: space.lg },
   card: { borderRadius: radius.lg - 4, borderWidth: 1, padding: space.lg, gap: space.sm },
   note: { borderWidth: 2 },
+  line: { gap: space.xs },
   hint: { textAlign: "center" },
 });

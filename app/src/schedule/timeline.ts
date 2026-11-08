@@ -2,13 +2,13 @@
 // Every function that words something takes the translator `t` first.
 import type { Translator } from "@/i18n/translate";
 
-// One note as the timeline shows it. A member's notes have only the first three fields: the
-// server leaves out the author and the flag for them, and the app shows what is there.
+// One note as the timeline shows it. A member's notes have no `shared_with_member`: the server
+// leaves the flag out for them, and the app shows what is there.
 export type TimelineNote = {
   id: string;
   body: string;
   created_at: string;
-  author_name?: string;
+  author_name: string;
   shared_with_member?: boolean;
 };
 
@@ -58,10 +58,10 @@ export function mergePages(shown: TimelineEntry[], next: TimelineEntry[]): Timel
   return [...shown, ...next.filter((e) => !seen.has(e.session_id))];
 }
 
-/** The small line under a note for staff: who wrote it and whether the member can read it. A
- * member's notes carry neither, so they get no line. */
-export function noteMeta(t: Translator, note: TimelineNote): string | null {
-  if (note.author_name === undefined || note.shared_with_member === undefined) return null;
+/** The small line under a note: who wrote it, and for staff whether the member can read it. A
+ * member's notes carry no flag, so theirs says only "From <name>". */
+export function noteMeta(t: Translator, note: Pick<TimelineNote, "author_name" | "shared_with_member">): string {
+  if (note.shared_with_member === undefined) return t("timeline.noteBy", { name: note.author_name });
   return t("timeline.noteMeta", {
     name: note.author_name,
     kind: t(note.shared_with_member ? "timeline.shared" : "timeline.staffOnly"),

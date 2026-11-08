@@ -607,6 +607,8 @@ export const en = {
   "summary.noteHint": "Only you and the studio's staff can see this note.",
   "summary.none": "No summary for this class yet.",
   "timeline.noteMeta": "{name} · {kind}",
+  "timeline.noteBy": "From {name}",
+  "myNotes.title": "From your coaches",
 
   "plan.waitlist": "On the waiting list",
   "plan.notAnswered": "not answered",

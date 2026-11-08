@@ -32,14 +32,14 @@ router = APIRouter(prefix="/participants", tags=["timeline"])
 class TimelineNote(BaseModel):
     id: uuid.UUID
     body: str
+    # Who wrote it, by name (never email), for staff and the member alike. A deleted account reads
+    # "Deleted user".
+    author_name: str
     created_at: datetime
 
 
 class StaffTimelineNote(TimelineNote):
     author_id: uuid.UUID
-    # Who wrote it, by name (never email), so coaches can tell each other's notes apart. A deleted
-    # account reads "Deleted user".
-    author_name: str
     shared_with_member: bool
 
 
@@ -188,7 +188,7 @@ async def timeline(
     else:
         summary_rows = await session.execute(member_visible_summaries(ctx, ids))
     summaries = {r.session_id: r.summary for r in summary_rows}
-    # The author's name rides along for every caller, but only the staff model carries it out.
+    # The author's name rides along for every caller; only staff also get the author's id.
     notes: dict[uuid.UUID, list[tuple[ParticipantNote, str]]] = {}
     for note, author in await session.execute(
         select(ParticipantNote, User.name)
@@ -239,8 +239,8 @@ async def timeline(
             MemberTimelineItem(
                 **entry(row),
                 notes=[
-                    TimelineNote(id=n.id, body=n.body, created_at=n.created_at)
-                    for n, _ in notes.get(row.id, [])
+                    TimelineNote(id=n.id, body=n.body, author_name=author, created_at=n.created_at)
+                    for n, author in notes.get(row.id, [])
                 ],
             )
             for row in rows

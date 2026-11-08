@@ -275,7 +275,7 @@ async def test_the_author_is_named_on_create_list_and_edit(client, two_tenants, 
     assert "@" not in str(listed)  # a name, never an email
 
 
-async def test_a_member_still_sees_no_author(client, two_tenants, db_session):
+async def test_a_member_sees_the_author_name_but_not_the_id(client, two_tenants, db_session):
     a = two_tenants.a
     maya = await participant(db_session, a, "member")
     await add(client, two_tenants, a, "coach", maya, shared_with_member=True)
@@ -283,7 +283,9 @@ async def test_a_member_still_sees_no_author(client, two_tenants, db_session):
     seen = (await read_notes(client, two_tenants, a, "member", maya)).json()
 
     assert len(seen) == 1
-    assert not {"author_id", "author_name"} & set(seen[0])
+    assert seen[0]["author_name"] == "coach of studio-a"
+    assert "author_id" not in seen[0]
+    assert "@" not in str(seen)
 
 
 async def test_a_deleted_author_reads_deleted_user(client, two_tenants, db_session):

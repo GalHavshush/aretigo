@@ -13,15 +13,15 @@ export function splitByNow(items: TimelineEntry[], now: number) {
   return { upcoming: ahead.reverse(), past: items.filter((e) => Date.parse(e.starts_at) <= now) };
 }
 
-/** The two numbers on top: classes attended and notes shared with the person, this calendar month. */
+/** The two numbers on top: classes attended and notes shared with the person (in a class or outside one), this calendar month. */
 // ponytail: counted over the pages loaded so far (the newest 20 classes); upgrade to a server count if a
 // busy member's month spills past the first page.
-export function monthStats(items: TimelineEntry[], now: number, timeZone: string) {
+export function monthStats(items: TimelineEntry[], now: number, timeZone: string, outside: { created_at: string }[] = []) {
   const month = monthOf(now, timeZone);
   const mine = items.filter((e) => monthOf(Date.parse(e.starts_at), timeZone) === month);
   return {
     attended: mine.filter((e) => e.attended === true).length,
-    notes: mine.reduce((n, e) => n + sharedNotes(e).length, 0),
+    notes: mine.reduce((n, e) => n + sharedNotes(e).length, 0) + outside.filter((n) => monthOf(Date.parse(n.created_at), timeZone) === month).length,
   };
 }
 

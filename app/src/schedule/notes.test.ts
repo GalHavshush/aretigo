@@ -1,6 +1,15 @@
 import { makeTranslator } from "@/i18n/translate";
 
-import { authorLabel, canChange, canSaveNote, noteMessage, noteOutcome, standaloneNotes, type StandaloneNote } from "./notes";
+import {
+  authorLabel,
+  canChange,
+  canSaveNote,
+  noteMessage,
+  noteOutcome,
+  ownNotes,
+  standaloneNotes,
+  type StandaloneNote,
+} from "./notes";
 
 const t = makeTranslator("en");
 const note = (over: Partial<StandaloneNote> = {}): StandaloneNote => ({
@@ -15,7 +24,11 @@ const note = (over: Partial<StandaloneNote> = {}): StandaloneNote => ({
 });
 
 test("notes written inside a class report are left out, the order is kept", () => {
-  const list = [note({ id: "a" }), note({ id: "b", session_id: "s1" }), note({ id: "c" })];
+  const list = [
+    note({ id: "a" }),
+    note({ id: "b", session_id: "s1" }),
+    note({ id: "c" }),
+  ];
   expect(standaloneNotes(list).map((n) => n.id)).toEqual(["a", "c"]);
 });
 
@@ -42,7 +55,13 @@ test("a new note needs text; an existing one needs a change", () => {
 
 test("your own note says You, someone else's says their name", () => {
   expect(authorLabel(t, note(), "me")).toBe("You");
-  expect(authorLabel(t, note({ author_id: "other", author_name: "Daniel Cohen" }), "me")).toBe("Daniel Cohen");
+  expect(
+    authorLabel(
+      t,
+      note({ author_id: "other", author_name: "Daniel Cohen" }),
+      "me",
+    ),
+  ).toBe("Daniel Cohen");
   expect(authorLabel(t, note(), undefined)).toBe("Priya Nair"); // not signed in as anyone: the name
 });
 
@@ -52,7 +71,29 @@ test("each refusal has its own outcome and its own message", () => {
   expect(noteOutcome(500)).toBe("error");
   expect(noteOutcome(422)).toBe("error");
   expect(noteMessage(t, "ok")).toBeNull();
-  const texts = (["notYours", "gone", "unreachable", "error"] as const).map((o) => noteMessage(t, o));
+  const texts = (["notYours", "gone", "unreachable", "error"] as const).map(
+    (o) => noteMessage(t, o),
+  );
   expect(new Set(texts).size).toBe(4);
   expect(texts.every((x) => typeof x === "string" && x.length > 0)).toBe(true);
+});
+
+test("a person reads only notes outside a class that are not private", () => {
+  const n = (id: string, session_id: string | null, shared?: boolean) => ({
+    id,
+    session_id,
+    body: id,
+    author_name: "Cody",
+    created_at: "x",
+    shared_with_member: shared,
+  });
+
+  expect(
+    ownNotes([
+      n("a", null),
+      n("b", null, true),
+      n("c", null, false),
+      n("d", "s1", true),
+    ]).map((x) => x.id),
+  ).toEqual(["a", "b"]);
 });

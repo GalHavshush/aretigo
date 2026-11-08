@@ -47,22 +47,13 @@ test("a new page is added after the ones shown, and a class already shown is not
   expect(mergePages([a], [])).toEqual([a]);
 });
 
-test("staff see who wrote a note and whether it is shared, and a member's note has no line", () => {
-  const base = { id: "n", body: "x", created_at: "2026-10-28T12:00:00Z" };
-
-  expect(noteMeta(t, { ...base, author_name: "Cody", shared_with_member: true })).toBe("Cody · Shared");
-  expect(noteMeta(t, { ...base, author_name: "Olivia", shared_with_member: false })).toBe("Olivia · Staff only");
-  expect(noteMeta(t, base)).toBeNull();
+test("staff see who wrote a note and whether it is shared, a member sees who wrote it", () => {
+  expect(noteMeta(t, { author_name: "Cody", shared_with_member: true })).toBe("Cody · Shared");
+  expect(noteMeta(t, { author_name: "Olivia", shared_with_member: false })).toBe("Olivia · Staff only");
+  expect(noteMeta(t, { author_name: "Cody" })).toBe("From Cody");
 });
 
-test("a note with only half the staff fields gets no line rather than a wrong one", () => {
-  const base = { id: "n", body: "x", created_at: "2026-10-28T12:00:00Z" };
-
-  expect(noteMeta(t, { ...base, author_name: "Cody" })).toBeNull(); // would read "Staff only" by mistake
-  expect(noteMeta(t, { ...base, shared_with_member: true })).toBeNull();
-});
-
-const note = (id: string, shared?: boolean) => ({ id, body: id, created_at: "x", shared_with_member: shared });
+const note = (id: string, shared?: boolean) => ({ id, body: id, created_at: "x", author_name: "Cody", shared_with_member: shared });
 
 test("a note with no flag is kept, one marked private is not", () => {
   expect(sharedNotes({ notes: [note("a"), note("b", true), note("c", false)] }).map((n) => n.id)).toEqual(["a", "b"]);
