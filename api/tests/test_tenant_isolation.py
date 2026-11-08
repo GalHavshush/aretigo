@@ -184,6 +184,24 @@ async def _list_notes(client, headers):
     return await client.get(f"/participants/{uuid.uuid4()}/notes", headers=headers)
 
 
+async def _add_note(client, headers):
+    return await client.post(
+        f"/participants/{uuid.uuid4()}/notes", json={"body": "x"}, headers=headers
+    )
+
+
+async def _change_note(client, headers):
+    return await client.patch(
+        f"/participants/{uuid.uuid4()}/notes/{uuid.uuid4()}", json={"body": "x"}, headers=headers
+    )
+
+
+async def _delete_note(client, headers):
+    return await client.delete(
+        f"/participants/{uuid.uuid4()}/notes/{uuid.uuid4()}", headers=headers
+    )
+
+
 async def _read_report(client, headers):
     return await client.get(f"/sessions/{uuid.uuid4()}/report", headers=headers)
 
@@ -282,6 +300,9 @@ TENANT_SCOPED_ENDPOINTS: dict[tuple[str, str], object] = {
     ("GET", "/participants/walk-ins"): _list_walk_ins,
     ("PUT", "/participants/{participant_id}/email"): _set_walk_in_email,
     ("GET", "/participants/{participant_id}/notes"): _list_notes,
+    ("POST", "/participants/{participant_id}/notes"): _add_note,
+    ("PATCH", "/participants/{participant_id}/notes/{note_id}"): _change_note,
+    ("DELETE", "/participants/{participant_id}/notes/{note_id}"): _delete_note,
     ("GET", "/participants/{participant_id}/timeline"): _timeline,
     # Last on purpose: it removes the caller's own membership (the studios are shared by every case).
     ("DELETE", "/members/me"): _leave_studio,

@@ -883,32 +883,6 @@
         "title": "MembershipOut",
         "type": "object"
       },
-      "NoteIn": {
-        "properties": {
-          "body": {
-            "maxLength": 5000,
-            "minLength": 1,
-            "title": "Body",
-            "type": "string"
-          },
-          "participant_id": {
-            "format": "uuid",
-            "title": "Participant Id",
-            "type": "string"
-          },
-          "shared_with_member": {
-            "default": false,
-            "title": "Shared With Member",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "participant_id",
-          "body"
-        ],
-        "title": "NoteIn",
-        "type": "object"
-      },
       "NoteOut": {
         "properties": {
           "body": {
@@ -931,6 +905,37 @@
           "shared_with_member"
         ],
         "title": "NoteOut",
+        "type": "object"
+      },
+      "NotePatch": {
+        "description": "Only what is sent changes. `body` cannot be set to null or blank (delete the note instead).",
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 5000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "shared_with_member": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared With Member"
+          }
+        },
+        "title": "NotePatch",
         "type": "object"
       },
       "ParticipantGroup": {
@@ -1125,7 +1130,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/NoteIn"
+                  "$ref": "#/components/schemas/app__reports__NoteIn"
                 },
                 "type": "array"
               },
@@ -2806,6 +2811,26 @@
         "title": "ConfirmIn",
         "type": "object"
       },
+      "app__participants__NoteIn": {
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "shared_with_member": {
+            "default": false,
+            "title": "Shared With Member",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "body"
+        ],
+        "title": "NoteIn",
+        "type": "object"
+      },
       "app__password_reset__ConfirmIn": {
         "properties": {
           "password": {
@@ -2822,6 +2847,32 @@
           "password"
         ],
         "title": "ConfirmIn",
+        "type": "object"
+      },
+      "app__reports__NoteIn": {
+        "properties": {
+          "body": {
+            "maxLength": 5000,
+            "minLength": 1,
+            "title": "Body",
+            "type": "string"
+          },
+          "participant_id": {
+            "format": "uuid",
+            "title": "Participant Id",
+            "type": "string"
+          },
+          "shared_with_member": {
+            "default": false,
+            "title": "Shared With Member",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "participant_id",
+          "body"
+        ],
+        "title": "NoteIn",
         "type": "object"
       }
     },
@@ -4799,6 +4850,230 @@
           }
         ],
         "summary": "List Notes",
+        "tags": [
+          "participants"
+        ]
+      },
+      "post": {
+        "description": "A coach or owner writes a note about a participant outside any class (`session_id` null),\nprivate unless `shared_with_member` is true. The author is the caller. A participant of\nanother studio or a missing one gets `404 participant_not_found`.",
+        "operationId": "add_note_participants__participant_id__notes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "participant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Participant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/app__participants__NoteIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffNote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Note",
+        "tags": [
+          "participants"
+        ]
+      }
+    },
+    "/participants/{participant_id}/notes/{note_id}": {
+      "delete": {
+        "description": "Delete a note written outside a class. Same rules as editing one.",
+        "operationId": "delete_note_participants__participant_id__notes__note_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "participant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Participant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Note Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Note",
+        "tags": [
+          "participants"
+        ]
+      },
+      "patch": {
+        "description": "Edit the text and/or the share switch of a note written outside a class. A coach may edit\nonly their own (`403 not_your_note`), an owner any. `409 note_belongs_to_report` for a note\nwritten in a class report. A changed note keeps its `created_at`.\nponytail: the author stays the original writer when an owner edits; no edit history.",
+        "operationId": "change_note_participants__participant_id__notes__note_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "participant_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Participant Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "note_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Note Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotePatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StaffNote"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Note",
         "tags": [
           "participants"
         ]
