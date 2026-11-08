@@ -24,6 +24,7 @@ test("each refusal of the server has its own outcome", () => {
   expect(profileOutcome(403, "invalid_password")).toBe("wrongPassword");
   expect(profileOutcome(409, "reauthentication_unavailable")).toBe("noPassword");
   expect(profileOutcome(409, "email_taken")).toBe("emailTaken");
+  expect(profileOutcome(404, "email_change_not_found")).toBe("linkDead");
   expect(profileOutcome(422, "password_unchanged")).toBe("unchanged");
   expect(profileOutcome(422, "email_unchanged")).toBe("emailUnchanged");
   expect(profileOutcome(502, "email_failed")).toBe("emailFailed");

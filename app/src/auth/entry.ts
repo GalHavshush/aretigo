@@ -2,11 +2,11 @@
 //
 // With no studio, the schedule tabs do not exist, so the router lands on whichever screen is left (the
 // invitation screen, with no invitation). The chooser is the only page that makes sense, except for a link
-// that carries a token: an invitation or a password reset opened on purpose stays where it is.
+// that carries a token: an invitation, a password reset or an email change opened on purpose stays where it is.
 
 export const CHOOSER = "/select-studio";
 
-const LINK_PATHS = ["/invite", "/reset-password"];
+const LINK_PATHS = ["/invite", "/reset-password", "/confirm-email"];
 
 export function needsChooser(signedIn: boolean, hasStudio: boolean, pathname: string, hasToken: boolean): boolean {
   if (!signedIn || hasStudio || pathname === CHOOSER) return false;
