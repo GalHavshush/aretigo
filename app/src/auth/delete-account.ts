@@ -6,6 +6,7 @@ export type DeleteOutcome =
   | "ok"
   | "wrongPassword"
   | "ownerFirst"
+  | "coachFirst"
   | "noPassword"
   | "unreachable"
   | "error";
@@ -14,6 +15,7 @@ export type DeleteOutcome =
 export function deleteOutcome(status: number, detail: unknown): DeleteOutcome {
   if (status === 403 && detail === "invalid_password") return "wrongPassword";
   if (status === 409 && detail === "transfer_ownership_first") return "ownerFirst";
+  if (status === 409 && detail === "coach_has_upcoming_classes") return "coachFirst";
   if (status === 409 && detail === "reauthentication_unavailable") return "noPassword";
   return "error";
 }
@@ -27,6 +29,8 @@ export function deleteMessage(t: Translator, outcome: DeleteOutcome): string | n
       return t("delete.wrongPassword");
     case "ownerFirst":
       return t("delete.ownerFirst");
+    case "coachFirst":
+      return t("delete.coachFirst");
     case "noPassword":
       return t("delete.noPassword");
     case "unreachable":

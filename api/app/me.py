@@ -164,7 +164,8 @@ async def delete_me(
     transaction (see `app/deletion.py` for exactly what), and every login of theirs stops working
     at once. A wrong password is `403 invalid_password`; an account without a password cannot be
     confirmed yet (`409 reauthentication_unavailable`; Google/Apple accounts, step 53); the only
-    owner of a studio that still has other members gets `409 transfer_ownership_first`.
+    owner of a studio that still has other members gets `409 transfer_ownership_first`, and a coach
+    with an upcoming class or a running series (in any studio) gets `409 coach_has_upcoming_classes`.
     """
     if user.password_hash is None:
         raise HTTPException(status_code=409, detail="reauthentication_unavailable")

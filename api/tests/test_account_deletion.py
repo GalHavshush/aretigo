@@ -485,6 +485,29 @@ async def test_the_only_owner_of_a_studio_with_members_must_hand_over_first(
     assert (await client.post("/auth/refresh", json={"refresh_token": refresh})).status_code == 200
 
 
+async def test_a_coach_with_an_upcoming_class_must_hand_it_over_first(
+    client, two_tenants, db_session
+):
+    a = two_tenants.a
+    user_id, email = await with_password(db_session, a, "coach")
+    upcoming = await a_session(db_session, a, starts_in=timedelta(days=3))
+    access, _ = await login(client, email)
+
+    response = await delete_me(client, access)
+
+    assert (response.status_code, response.json()) == (
+        409,
+        {"detail": "coach_has_upcoming_classes"},
+    )
+    user = await user_row(db_session, user_id)
+    assert (user.email, user.deleted_at) == (email, None)  # nothing happened at all
+
+    row = await db_session.get(ClassSession, upcoming)
+    row.status = "cancelled"  # no longer something they must teach
+    await db_session.flush()
+    assert (await delete_me(client, access)).status_code == 204
+
+
 async def test_an_owner_can_delete_when_another_owner_remains(client, two_tenants, db_session):
     a = two_tenants.a
     _, email = await with_password(db_session, a, "owner")

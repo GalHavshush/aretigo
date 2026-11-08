@@ -481,6 +481,7 @@ export const en = {
   "leave.coachBusy": "You still have upcoming classes or a weekly class. Give those to another coach first.",
   "delete.confirm": "Delete my account",
   "delete.wrongPassword": "That password isn't right.",
+  "delete.coachFirst": "You still have upcoming classes or a weekly class. Give those to another coach first.",
   "delete.ownerFirst": "You're the only owner of a studio that still has other members, so your account can't be deleted yet.",
   "delete.noPassword": "This account has no password to confirm with, so it can't be deleted from the app yet.",
 
