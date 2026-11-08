@@ -12,7 +12,7 @@ Most studio software is built around bookings and payments. This project is buil
 
 It is a learning project, built step by step from a written roadmap, with Claude Code as a pair programmer. Every step is reviewed, tested and committed by me, and the design decisions below are the part I care most about.
 
-**Stack:** Python 3.14, FastAPI, SQLAlchemy 2 (async), PostgreSQL, Alembic, Pydantic, argon2, JWT, pytest, ruff, uv, GitHub Actions. A mobile app (Expo / React Native, with a TypeScript client generated from the OpenAPI schema) is the next milestone.
+**Stack:** Python 3.14, FastAPI, SQLAlchemy 2 (async), PostgreSQL, Alembic, Pydantic, argon2, JWT, pytest, ruff, uv, GitHub Actions. The mobile app is Expo / React Native with TypeScript, using a client generated from the OpenAPI schema, English and Hebrew (right-to-left).
 
 ## What it does today
 
@@ -22,6 +22,9 @@ It is a learning project, built step by step from a written roadmap, with Claude
 - **Booking module.** A studio can switch on capacity limits with a waitlist that promotes people automatically.
 - **Class reports and participant notes.** Coaches write a report with notes per attendee, saved atomically. A note can be shared with the member it is about.
 - **Participant timeline.** One entry per class (booking, attendance, summary, notes), newest first, cursor-paginated.
+- **Notes outside a class.** A coach or owner can also write a note about a member at any time, private until shared. A coach edits only their own notes, an owner any; the notes written in a class report stay the report's.
+- **Studio settings.** An owner edits the studio's name and timezone, switches booking on or off (refused while booking classes are coming up) and chooses whether every member, or only those who attended, may read a class's summary. Each setting has a "?" that explains it.
+- **The mobile app.** Schedule, booking, attendance, class reports, timelines, weekly classes, groups, people and invitations, and the studio settings, for owners, coaches and members.
 - **Account deletion.** Anonymizes the account and erases what is about the person, while keeping the studio's own class history. Required by App Store and Google Play.
 
 The API is documented interactively at `/docs`, `/redoc` and `/scalar` when the server runs.
@@ -92,7 +95,7 @@ Times are stored in UTC. The API rejects timestamps without an offset instead of
 
 ## How it is tested
 
-The suite has about 465 tests and runs in CI against a real Postgres, never mocks.
+The API has about 1,000 tests and runs in CI against a real Postgres, never mocks. The app has about 340 Jest tests for its pure rules, and CI also type-checks it.
 
 - **Fast tests roll back.** Each test runs in a transaction that is rolled back, so tests are isolated and quick.
 - **Concurrency tests really commit.** The few tests about locks and races use separate connections and real commits.
@@ -103,7 +106,7 @@ The suite has about 465 tests and runs in CI against a real Postgres, never mock
 
 ## Roadmap
 
-The coaching core, the Expo app (schedule, booking, attendance, reports, timelines, weekly classes, groups, Hebrew and right-to-left) and the studio screens are built. Next, in order: finish the app (email, invitations and password reset, a People screen, studio settings, scheduled work and push notifications), then deploy it (first on a local Linux server, with HTTPS, backups and the store builds), then turn it into a product (a move to real hosting once there is a first studio).
+The coaching core, the Expo app (schedule, booking, attendance, reports, timelines, weekly classes, groups, Hebrew and right-to-left) and the studio screens are built. Next, in order: finish the app (scheduled work that tops up weekly classes, push notifications and the rest of the right-to-left pass), then deploy it (first on a local Linux server, with HTTPS, backups and the store builds), then turn it into a product (a move to real hosting once there is a first studio).
 
 <details>
 <summary><b>Project structure</b></summary>
@@ -165,7 +168,7 @@ api/                         FastAPI backend (Python, managed with uv)
 │   └── versions/            one file per schema change
 ├── tests/
 │   ├── conftest.py          test database, migrated_db, client, real-commit and two-studio fixtures
-│   └── test_*.py            config, health, mailer, invites, invite_accept, invite_preview, password_reset_request, password_reset_confirm, profile, email_change, members, members_remove, password_rules, migrations, users, tenants, memberships, seed, security, auth, deps, me, refresh_tokens, logout, refresh, token_families, reuse_detection, tenant_ctx, tenant_isolation, class_types, participants, sessions, rsvps, attendance, modules, tenant_update, capacity, waitlist, booking_race (concurrency and the session row lock), same_studio_links, reports, notes (incl. sharing), report_summaries, report_queue, timeline, series, series_generation, series_edit, series_end, series_races (edit, extend, end and delete against requests in flight), session_delete, series_delete, account_deletion, nul_characters, seed_demo, session_detail, openapi_snapshot, docs
+│   └── test_*.py            config, health, mailer, invites, invite_accept, invite_preview, password_reset_request, password_reset_confirm, profile, email_change, members, members_remove, password_rules, migrations, users, tenants, memberships, seed, security, auth, deps, me, refresh_tokens, logout, refresh, token_families, reuse_detection, tenant_ctx, tenant_isolation, class_types, participants, sessions, rsvps, attendance, modules, tenant_update, capacity, waitlist, booking_race (concurrency and the session row lock), same_studio_links, reports, notes (incl. sharing), report_summaries, report_queue, timeline, series, series_generation, series_edit, series_end, standalone_notes, series_races (edit, extend, end and delete against requests in flight), session_delete, series_delete, account_deletion, nul_characters, seed_demo, session_detail, openapi_snapshot, docs
 ├── alembic.ini
 ├── pyproject.toml           dependencies and tool settings
 └── .env.example             template for api/.env
