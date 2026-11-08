@@ -69,8 +69,23 @@ class StaffNote(BaseModel):
     session_id: uuid.UUID | None
     author_id: uuid.UUID
     body: str
+    # Who wrote it, by name (never email), so coaches can tell each other's notes apart. A deleted
+    # account reads "Deleted user" (deletion overwrites the name).
+    author_name: str
     shared_with_member: bool
     created_at: datetime
+
+
+def _staff_note(note: ParticipantNote, author_name: str) -> StaffNote:
+    return StaffNote(
+        id=note.id,
+        session_id=note.session_id,
+        author_id=note.author_id,
+        author_name=author_name,
+        body=note.body,
+        shared_with_member=note.shared_with_member,
+        created_at=note.created_at,
+    )
 
 
 class MemberNote(BaseModel):
@@ -108,7 +123,8 @@ async def list_notes(
         Participant.id == participant_id, Participant.tenant_id == ctx.tenant_id
     )
     notes = (
-        select(ParticipantNote)
+        select(ParticipantNote, User.name)
+        .join(User, User.id == ParticipantNote.author_id)
         .where(
             ParticipantNote.participant_id == participant_id,
             ParticipantNote.tenant_id == ctx.tenant_id,
@@ -120,10 +136,10 @@ async def list_notes(
         notes = notes.where(ParticipantNote.shared_with_member.is_(True))  # only what was shared
     if await session.scalar(known) is None:
         raise HTTPException(status_code=404, detail="participant_not_found")
-    rows = await session.scalars(notes)
+    rows = (await session.execute(notes)).all()
     if staff:
-        return [StaffNote.model_validate(row) for row in rows]
-    return [MemberNote.model_validate(row) for row in rows]
+        return [_staff_note(note, author) for note, author in rows]
+    return [MemberNote.model_validate(note) for note, _ in rows]
 
 
 NoteBody = Annotated[
@@ -193,6 +209,7 @@ async def add_note(
     private unless `shared_with_member` is true. The author is the caller. A participant of
     another studio or a missing one gets `404 participant_not_found`."""
     await _known_participant(session, ctx, participant_id)
+    author_name = ctx.user.name  # read before the commit, which expires the user object
     note = ParticipantNote(
         tenant_id=ctx.tenant_id,
         participant_id=participant_id,
@@ -204,7 +221,7 @@ async def add_note(
     session.add(note)
     await session.commit()
     await session.refresh(note)
-    return StaffNote.model_validate(note)
+    return _staff_note(note, author_name)
 
 
 @router.patch("/{participant_id}/notes/{note_id}")
@@ -226,7 +243,8 @@ async def change_note(
         note.shared_with_member = body.shared_with_member
     await session.commit()
     await session.refresh(note)
-    return StaffNote.model_validate(note)
+    author = await session.scalar(select(User.name).where(User.id == note.author_id))
+    return _staff_note(note, author or "")
 
 
 @router.delete("/{participant_id}/notes/{note_id}", status_code=204)

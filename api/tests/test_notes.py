@@ -361,10 +361,12 @@ async def test_staff_read_all_notes_about_a_participant_newest_first(
         "id",
         "session_id",
         "author_id",
+        "author_name",
         "body",
         "shared_with_member",
         "created_at",
     }
+    assert newer["author_name"] == "owner of studio-a"
 
 
 async def test_a_participant_without_notes_has_an_empty_list(client, two_tenants, db_session):
