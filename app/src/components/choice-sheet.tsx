@@ -1,4 +1,4 @@
-import { Modal, Pressable, StyleSheet, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, useWindowDimensions } from "react-native";
 
 import { Button } from "@/components/button";
 import { Sheet } from "@/components/screen";
@@ -13,15 +13,16 @@ type Props<T extends string> = {
   onClose: () => void;
 };
 
-// A few choices in a sheet from the bottom: tap one and it closes. Mounted only while open.
+// A few choices in a sheet from the bottom (it scrolls when there are many): tap one and it closes. Mounted only while open.
 export function ChoiceSheet<T extends string>({ title, options, selected, onPick, onClose }: Props<T>) {
   const t = useT();
+  const { height } = useWindowDimensions();
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}>
       <Pressable accessibilityLabel={t("common.cancel")} accessibilityRole="button" onPress={onClose} style={styles.backdrop} />
       <Sheet>
         <Text variant="title">{title}</Text>
-        <View style={styles.options}>
+        <ScrollView style={{ maxHeight: height * 0.55 }} contentContainerStyle={styles.options}>
           {options.map((o) => (
             <Button
               key={o.value}
@@ -34,7 +35,7 @@ export function ChoiceSheet<T extends string>({ title, options, selected, onPick
               }}
             />
           ))}
-        </View>
+        </ScrollView>
       </Sheet>
     </Modal>
   );

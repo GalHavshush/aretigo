@@ -180,12 +180,14 @@ function PeopleRow() {
 
 function StudioRows() {
   const router = useRouter();
+  const { studio } = useSession();
   const { t } = useLanguage();
   const list = useSeries();
   const counts = list.status === "ready" ? studioCounts(list.types, list.series) : null;
   const groups = useGroups();
   return (
     <ListGroup title={t("settings.studio")}>
+      <ListRow label={t("settings.studioDetails")} value={studio?.name} onPress={() => router.push("/studio")} />
       <PeopleRow />
       <ListRow
         label={t("settings.classTypes")}

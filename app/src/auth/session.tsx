@@ -14,6 +14,7 @@ import type { components } from "@/api/schema";
 import { deleteOutcome, type DeleteOutcome } from "./delete-account";
 import { leaveOutcome, type LeaveOutcome } from "./leave-studio";
 import { profileOutcome, type ProfileOutcome } from "./profile";
+import { studioOutcome, type StudioChange, type StudioOutcome } from "@/studio/details";
 import { clearTenantId, loadTenantId, saveTenantId } from "./tenant-id";
 import { clearTokens, loadTokens, saveTokens } from "./tokens";
 
@@ -54,6 +55,8 @@ type Session = {
   // Changes the password, confirmed with the current one. The server ends every other login and
   // hands this device a fresh pair of tokens, which are kept so the person stays signed in here.
   changePassword: (current: string, next: string) => Promise<ProfileOutcome>;
+  // Owner only: saves the studio's name, timezone or modules; the screens that show them update at once.
+  updateStudio: (change: StudioChange) => Promise<StudioOutcome>;
   // Deletes the account for good, confirmed with the password; on success the app is signed out.
   deleteAccount: (password: string) => Promise<DeleteOutcome>;
 };
@@ -253,6 +256,17 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const updateStudio = useCallback(async (change: StudioChange): Promise<StudioOutcome> => {
+    try {
+      const { data, error, response } = await api.PATCH("/tenant", { body: change });
+      if (!response.ok || !data) return studioOutcome(response.status, (error as { detail?: unknown } | undefined)?.detail);
+      setStudio((s) => (s ? { ...s, name: data.name, timezone: data.timezone, modules: data.modules } : s));
+      return "ok";
+    } catch {
+      return "unreachable";
+    }
+  }, []);
+
   const changePassword = useCallback(async (current: string, next: string): Promise<ProfileOutcome> => {
     try {
       const { data, error, response } = await api.PUT("/me/password", {
@@ -288,8 +302,8 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, studio, selectStudio, leaveStudio, leaveForGood, signIn, signInWithTokens, signOut, changeName, changePassword, deleteAccount }),
-    [status, user, studio, selectStudio, leaveStudio, leaveForGood, signIn, signInWithTokens, signOut, changeName, changePassword, deleteAccount],
+    () => ({ status, user, studio, selectStudio, leaveStudio, leaveForGood, signIn, signInWithTokens, signOut, changeName, changePassword, updateStudio, deleteAccount }),
+    [status, user, studio, selectStudio, leaveStudio, leaveForGood, signIn, signInWithTokens, signOut, changeName, changePassword, updateStudio, deleteAccount],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

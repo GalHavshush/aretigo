@@ -1322,7 +1322,17 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Update Tenant
+         * @description Change the studio's name, timezone or modules. Owner only. Returns the studio as `GET /tenant`.
+         *
+         *     The slug never changes. A timezone that is not an IANA name is `422 invalid_timezone`; sessions
+         *     already made keep their UTC instants (only the hour shown changes), and weekly classes made
+         *     from now on follow the new clock. A module that does not exist is `422 unknown_module`.
+         *     Switching `booking` off while booking-mode classes are still coming up is
+         *     `409 booking_in_use`: change those class types to RSVP, or end them, first.
+         */
+        patch: operations["update_tenant_tenant_patch"];
         trace?: never;
     };
 }
@@ -2381,6 +2391,18 @@ export interface components {
             slug: string;
             /** Timezone */
             timezone: string;
+        };
+        /**
+         * TenantIn
+         * @description Every field optional: what is sent changes, what is left out stays.
+         */
+        TenantIn: {
+            /** Modules */
+            modules?: string[] | null;
+            /** Name */
+            name?: string | null;
+            /** Timezone */
+            timezone?: string | null;
         };
         /** TenantOut */
         TenantOut: {
@@ -4451,6 +4473,41 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantDetail"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_tenant_tenant_patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-tenant-id"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TenantIn"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
