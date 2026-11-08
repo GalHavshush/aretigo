@@ -2516,6 +2516,51 @@
         "title": "TenantDetail",
         "type": "object"
       },
+      "TenantIn": {
+        "description": "Every field optional: what is sent changes, what is left out stays.",
+        "properties": {
+          "modules": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Modules"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "timezone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Timezone"
+          }
+        },
+        "title": "TenantIn",
+        "type": "object"
+      },
       "TenantOut": {
         "properties": {
           "id": {
@@ -6370,6 +6415,69 @@
           }
         ],
         "summary": "Get Tenant",
+        "tags": [
+          "tenant"
+        ]
+      },
+      "patch": {
+        "description": "Change the studio's name, timezone or modules. Owner only. Returns the studio as `GET /tenant`.\n\nThe slug never changes. A timezone that is not an IANA name is `422 invalid_timezone`; sessions\nalready made keep their UTC instants (only the hour shown changes), and weekly classes made\nfrom now on follow the new clock. A module that does not exist is `422 unknown_module`.\nSwitching `booking` off while booking-mode classes are still coming up is\n`409 booking_in_use`: change those class types to RSVP, or end them, first.",
+        "operationId": "update_tenant_tenant_patch",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-tenant-id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Tenant-Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TenantIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Tenant",
         "tags": [
           "tenant"
         ]

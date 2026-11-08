@@ -29,6 +29,10 @@ async def _get_tenant(client, headers):
     return await client.get("/tenant", headers=headers)
 
 
+async def _update_tenant(client, headers):
+    return await client.patch("/tenant", json={"name": "x"}, headers=headers)
+
+
 async def _list_class_types(client, headers):
     return await client.get("/class-types", headers=headers)
 
@@ -235,6 +239,7 @@ async def _search_participants(client, headers):
 
 TENANT_SCOPED_ENDPOINTS: dict[tuple[str, str], object] = {
     ("GET", "/tenant"): _get_tenant,
+    ("PATCH", "/tenant"): _update_tenant,
     ("GET", "/class-types"): _list_class_types,
     ("POST", "/class-types"): _create_class_type,
     ("PUT", "/class-types/{class_type_id}"): _rename_class_type,
