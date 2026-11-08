@@ -2320,6 +2320,8 @@ export interface components {
              * Format: uuid
              */
             author_id: string;
+            /** Author Name */
+            author_name: string;
             /** Body */
             body: string;
             /**

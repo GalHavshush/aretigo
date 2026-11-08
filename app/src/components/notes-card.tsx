@@ -6,7 +6,7 @@ import { StandaloneNoteSheet } from "@/components/standalone-note-sheet";
 import { Text } from "@/components/text";
 import { useSession } from "@/auth/session";
 import { useT } from "@/i18n/use-language";
-import { canChange, type StandaloneNote } from "@/schedule/notes";
+import { authorLabel, canChange, type StandaloneNote } from "@/schedule/notes";
 import { useStandaloneNotes } from "@/schedule/use-standalone-notes";
 import { formatDay, startOfDay } from "@/schedule/time";
 import { radius, space } from "@/theme/tokens";
@@ -43,12 +43,12 @@ export function NotesCard({ participantId, name, timeZone, now }: { participantI
           <Pressable
             key={n.id}
             accessibilityRole="button"
-            accessibilityLabel={t("notes.open", { when: when(n), status: status(n) })}
+            accessibilityLabel={t("notes.open", { when: when(n), status: status(n), author: authorLabel(t, n, user?.id) })}
             onPress={() => setOpen(n)}
             style={[styles.note, { backgroundColor: colors.surface }]}
           >
             <Text variant="caption" color="textMuted">
-              {`${when(n)} · ${status(n)}`}
+              {`${when(n)} · ${status(n)} · ${authorLabel(t, n, user?.id)}`}
             </Text>
             <Text numberOfLines={4}>{n.body}</Text>
           </Pressable>

@@ -2271,6 +2271,10 @@
             "title": "Author Id",
             "type": "string"
           },
+          "author_name": {
+            "title": "Author Name",
+            "type": "string"
+          },
           "body": {
             "title": "Body",
             "type": "string"
@@ -2307,6 +2311,7 @@
           "session_id",
           "author_id",
           "body",
+          "author_name",
           "shared_with_member",
           "created_at"
         ],

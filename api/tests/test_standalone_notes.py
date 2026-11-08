@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import ParticipantNote
+from tests.test_account_deletion import delete_me, login, with_password
 from tests.test_notes import a_session, participant, read_notes, write
 
 
@@ -254,3 +255,46 @@ async def test_a_note_cannot_be_reached_through_another_participant_or_studio(
     assert wrong_person.status_code == 404
     assert other_studio.status_code == 404
     assert (await row(db_session, made["id"])).body == "Knee is better."
+
+
+# --- who wrote it (step 65) ---
+
+
+async def test_the_author_is_named_on_create_list_and_edit(client, two_tenants, db_session):
+    a = two_tenants.a
+    maya = await participant(db_session, a, "member")
+    made = (await add(client, two_tenants, a, "coach", maya)).json()
+    owner = two_tenants.headers(a.users["owner"], a.id)
+
+    edited = (await client.patch(url(maya, made["id"]), json={"body": "x"}, headers=owner)).json()
+    listed = (await read_notes(client, two_tenants, a, "owner", maya)).json()
+
+    assert made["author_name"] == "coach of studio-a"
+    assert edited["author_name"] == "coach of studio-a"  # an owner's edit does not take the name
+    assert [n["author_name"] for n in listed] == ["coach of studio-a"]
+    assert "@" not in str(listed)  # a name, never an email
+
+
+async def test_a_member_still_sees_no_author(client, two_tenants, db_session):
+    a = two_tenants.a
+    maya = await participant(db_session, a, "member")
+    await add(client, two_tenants, a, "coach", maya, shared_with_member=True)
+
+    seen = (await read_notes(client, two_tenants, a, "member", maya)).json()
+
+    assert len(seen) == 1
+    assert not {"author_id", "author_name"} & set(seen[0])
+
+
+async def test_a_deleted_author_reads_deleted_user(client, two_tenants, db_session):
+    a = two_tenants.a
+    maya = await participant(db_session, a, "member")
+    await add(client, two_tenants, a, "coach", maya)
+    _, email = await with_password(db_session, a, "coach")
+    access, _ = await login(client, email)
+    # Deleting an account erases the notes about the person, not the notes they wrote.
+    assert (await delete_me(client, access)).status_code == 204
+
+    listed = (await read_notes(client, two_tenants, a, "owner", maya)).json()
+
+    assert [n["author_name"] for n in listed] == ["Deleted user"]

@@ -22,6 +22,10 @@ export function canSaveNote(body: string, shared: boolean, existing?: Pick<Stand
   return !existing || text !== existing.body || shared !== existing.shared_with_member;
 }
 
+/** Who wrote it, as the card says: "You" for your own note, otherwise the name the server sent. */
+export const authorLabel = (t: Translator, note: StandaloneNote, myId: string | undefined): string =>
+  myId !== undefined && note.author_id === myId ? t("notes.you") : note.author_name;
+
 export type NoteOutcome = "ok" | "notYours" | "gone" | "unreachable" | "error";
 
 export function noteOutcome(status: number): NoteOutcome {

@@ -1,12 +1,13 @@
 import { makeTranslator } from "@/i18n/translate";
 
-import { canChange, canSaveNote, noteMessage, noteOutcome, standaloneNotes, type StandaloneNote } from "./notes";
+import { authorLabel, canChange, canSaveNote, noteMessage, noteOutcome, standaloneNotes, type StandaloneNote } from "./notes";
 
 const t = makeTranslator("en");
 const note = (over: Partial<StandaloneNote> = {}): StandaloneNote => ({
   id: "n1",
   session_id: null,
   author_id: "me",
+  author_name: "Priya Nair",
   body: "Knee is better.",
   shared_with_member: false,
   created_at: "2026-11-08T10:00:00Z",
@@ -37,6 +38,12 @@ test("a new note needs text; an existing one needs a change", () => {
   expect(canSaveNote("Knee is better.", true, saved)).toBe(true);
   expect(canSaveNote("Knee is worse.", false, saved)).toBe(true);
   expect(canSaveNote("", false, saved)).toBe(false);
+});
+
+test("your own note says You, someone else's says their name", () => {
+  expect(authorLabel(t, note(), "me")).toBe("You");
+  expect(authorLabel(t, note({ author_id: "other", author_name: "Daniel Cohen" }), "me")).toBe("Daniel Cohen");
+  expect(authorLabel(t, note(), undefined)).toBe("Priya Nair"); // not signed in as anyone: the name
 });
 
 test("each refusal has its own outcome and its own message", () => {
