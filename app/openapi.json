@@ -2497,6 +2497,14 @@
             "title": "Name",
             "type": "string"
           },
+          "report_summary_visibility": {
+            "enum": [
+              "attendees",
+              "everyone"
+            ],
+            "title": "Report Summary Visibility",
+            "type": "string"
+          },
           "slug": {
             "title": "Slug",
             "type": "string"
@@ -2511,7 +2519,8 @@
           "name",
           "slug",
           "timezone",
-          "modules"
+          "modules",
+          "report_summary_visibility"
         ],
         "title": "TenantDetail",
         "type": "object"
@@ -2545,6 +2554,21 @@
               }
             ],
             "title": "Name"
+          },
+          "report_summary_visibility": {
+            "anyOf": [
+              {
+                "enum": [
+                  "attendees",
+                  "everyone"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Report Summary Visibility"
           },
           "timezone": {
             "anyOf": [
@@ -6018,7 +6042,7 @@
     },
     "/sessions/{session_id}/report": {
       "get": {
-        "description": "Read the report of a session. What you get depends on your role:\n\n- **Coach or owner:** the whole report (any coach reads all reports) with its notes and their\n  sharing flags, in the shape the `PUT` returns. `404 session_not_found` for a session of\n  another studio, `404 report_not_found` when it has no report yet.\n- **Member:** only the `summary`, and only for a session they attended. In every other case\n  (no report, no summary, did not attend, attendance `false` or not recorded, a session of\n  another studio or none at all) the same `404 report_not_found`, so a member cannot tell\n  them apart.",
+        "description": "Read the report of a session. What you get depends on your role:\n\n- **Coach or owner:** the whole report (any coach reads all reports) with its notes and their\n  sharing flags, in the shape the `PUT` returns. `404 session_not_found` for a session of\n  another studio, `404 report_not_found` when it has no report yet.\n- **Member:** only the `summary`, and only for a session they attended (or any session when the studio's `report_summary_visibility` is `everyone`). In every other case\n  (no report, no summary, did not attend, attendance `false` or not recorded, a session of\n  another studio or none at all) the same `404 report_not_found`, so a member cannot tell\n  them apart.",
         "operationId": "read_report_sessions__session_id__report_get",
         "parameters": [
           {
@@ -6420,7 +6444,7 @@
         ]
       },
       "patch": {
-        "description": "Change the studio's name, timezone or modules. Owner only. Returns the studio as `GET /tenant`.\n\nThe slug never changes. A timezone that is not an IANA name is `422 invalid_timezone`; sessions\nalready made keep their UTC instants (only the hour shown changes), and weekly classes made\nfrom now on follow the new clock. A module that does not exist is `422 unknown_module`.\nSwitching `booking` off while booking-mode classes are still coming up is\n`409 booking_in_use`: change those class types to RSVP, or end them, first.",
+        "description": "Change the studio's name, timezone, modules or who reads report summaries. Owner only. Returns the studio as `GET /tenant`.\n\nThe slug never changes. A timezone that is not an IANA name is `422 invalid_timezone`; sessions\nalready made keep their UTC instants (only the hour shown changes), and weekly classes made\nfrom now on follow the new clock. A module that does not exist is `422 unknown_module`.\nSwitching `booking` off while booking-mode classes are still coming up is\n`409 booking_in_use`: change those class types to RSVP, or end them, first.\n`report_summary_visibility` is `attendees` (a member reads a class's summary only if they\nattended) or `everyone`; anything else is `422`.",
         "operationId": "update_tenant_tenant_patch",
         "parameters": [
           {

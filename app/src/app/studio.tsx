@@ -77,8 +77,21 @@ export default function StudioDetails() {
                 />
               }
             />
+            <ListRow
+              label={t("studio.summaries")}
+              right={
+                <Switch
+                  accessibilityLabel={t("studio.summaries")}
+                  value={studio.reportSummaryVisibility === "everyone"}
+                  disabled={busy}
+                  onValueChange={(on) => void save({ report_summary_visibility: on ? "everyone" : "attendees" })}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                />
+              }
+            />
           </ListGroup>
           <Text color="textMuted">{t("studio.hint")}</Text>
+          <Text color="textMuted">{t("studio.summariesHint")}</Text>
           {message && (
             <Text color="danger" accessibilityRole="alert">
               {message}

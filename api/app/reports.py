@@ -6,13 +6,13 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, StrictBool, StringConstraints, model_validator
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_session
 from app.deps import TenantContext, TenantCtx, is_staff
-from app.models import ClassReport, ClassSession, Participant, ParticipantNote, Rsvp
+from app.models import ClassReport, ClassSession, Participant, ParticipantNote, Rsvp, Tenant
 from app.sessions import CoachCtx, own_session
 from app.text import NoNul
 
@@ -178,28 +178,32 @@ class MemberReport(BaseModel):
 
 
 def member_visible_summaries(ctx: TenantContext, session_ids: list[uuid.UUID]):
-    """The query for what a member may read of reports: `(session_id, summary)` and nothing else,
-    only for sessions they attended (their RSVP row says `attended`, recorded by them or a coach).
+    """The query for what a member may read of reports: `(session_id, summary)` and nothing else.
 
     THE one place that rule lives; it takes a list so a page of the timeline (step 32) and the
-    single-report route share it. To let every member read every summary, drop the `Rsvp` join and
-    its condition here. The other three fields are not even selected, so no later mistake can
-    leak them.
+    single-report route share it. The studio's `report_summary_visibility` decides: `attendees`
+    (the default) only for sessions they attended (their RSVP row says `attended`, recorded by
+    them or a coach), `everyone` for every session of the studio. The other three fields are not
+    even selected, so no later mistake can leak them.
     """
-    return (
-        select(ClassReport.session_id, ClassReport.summary)
-        .join(
-            Rsvp,
-            (Rsvp.session_id == ClassReport.session_id) & (Rsvp.tenant_id == ClassReport.tenant_id),
-        )
+    attended = (
+        select(Rsvp.session_id)
         .join(Participant, Participant.id == Rsvp.participant_id)
         .where(
-            ClassReport.session_id.in_(session_ids),
-            ClassReport.tenant_id == ctx.tenant_id,
+            Rsvp.session_id == ClassReport.session_id,
+            Rsvp.tenant_id == ClassReport.tenant_id,
             Participant.user_id == ctx.user.id,  # their own attendance, nobody else's
             Participant.tenant_id == ctx.tenant_id,
             Rsvp.attended.is_(True),
         )
+    )
+    open_to_everyone = select(Tenant.id).where(
+        Tenant.id == ctx.tenant_id, Tenant.report_summary_visibility == "everyone"
+    )
+    return select(ClassReport.session_id, ClassReport.summary).where(
+        ClassReport.session_id.in_(session_ids),
+        ClassReport.tenant_id == ctx.tenant_id,
+        exists(attended) | exists(open_to_everyone),
     )
 
 
@@ -212,7 +216,7 @@ async def read_report(
     - **Coach or owner:** the whole report (any coach reads all reports) with its notes and their
       sharing flags, in the shape the `PUT` returns. `404 session_not_found` for a session of
       another studio, `404 report_not_found` when it has no report yet.
-    - **Member:** only the `summary`, and only for a session they attended. In every other case
+    - **Member:** only the `summary`, and only for a session they attended (or any session when the studio's `report_summary_visibility` is `everyone`). In every other case
       (no report, no summary, did not attend, attendance `false` or not recorded, a session of
       another studio or none at all) the same `404 report_not_found`, so a member cannot tell
       them apart.

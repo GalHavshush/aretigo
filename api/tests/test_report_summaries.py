@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 from sqlalchemy import select
 
-from app.models import ClassSession, ClassType, Membership, Participant, Rsvp, User
+from app.models import ClassSession, ClassType, Membership, Participant, Rsvp, Tenant, User
 
 SUMMARY = "SUMMARY-TEXT We drilled guard passing."
 SECRETS = ("WENT-WELL-TEXT", "NEEDS-WORK-TEXT", "OBSERVATIONS-TEXT", "NOTE-TEXT", "PRIVATE-NOTE")
@@ -262,3 +262,71 @@ async def test_staff_get_a_clear_404_for_a_missing_report_or_session(
     assert foreign.status_code == nonexistent.status_code == 404
     assert foreign.text == nonexistent.text  # ids cannot be probed
     assert foreign.json() == {"detail": "session_not_found"}
+
+
+# --- the studio's visibility setting (step 61c) ---
+
+
+async def everyone_may_read(db_session, studio):
+    (await db_session.get(Tenant, studio.id)).report_summary_visibility = "everyone"
+    await db_session.flush()
+
+
+async def test_when_the_studio_opens_summaries_a_member_who_did_not_attend_reads_only_the_summary(
+    client, two_tenants, db_session
+):
+    a, sid, _ = await report_for_attendance_tests(client, two_tenants, db_session)
+    await everyone_may_read(db_session, a)
+
+    response = await read(client, two_tenants, a, "member", sid)
+
+    assert response.status_code == 200
+    assert response.json() == {"session_id": str(sid), "summary": SUMMARY}
+    assert not any(secret in response.text for secret in SECRETS)
+
+
+async def test_an_open_studio_still_has_nothing_to_show_without_a_report_or_summary(
+    client, two_tenants, db_session
+):
+    a = two_tenants.a
+    await everyone_may_read(db_session, a)
+    no_report = await a_session(db_session, a)
+    no_summary = await a_session(db_session, a)
+    maya = await participant(db_session, a, "member")
+    await save(client, two_tenants, a, no_summary, full_report(maya, summary=None))
+
+    for sid in (no_report, no_summary):
+        response = await read(client, two_tenants, a, "member", sid)
+        assert (response.status_code, response.json()["detail"]) == (404, "report_not_found")
+
+
+async def test_one_studios_open_setting_does_not_open_another_studios_summaries(
+    client, two_tenants, db_session
+):
+    a, b = two_tenants.a, two_tenants.b
+    await everyone_may_read(db_session, a)
+    sid = await a_session(db_session, b)
+    maya = await participant(db_session, b, "member")
+    await save(client, two_tenants, b, sid, full_report(maya))
+
+    response = await read(client, two_tenants, b, "member", sid)
+
+    assert response.status_code == 404  # b is still attendees-only
+    stranger = await client.get(
+        f"/sessions/{sid}/report", headers=two_tenants.headers(a.users["member"], b.id)
+    )
+    assert stranger.status_code in (403, 404)
+
+
+async def test_the_timeline_follows_the_setting_too(client, two_tenants, db_session):
+    a, sid, maya = await report_for_attendance_tests(client, two_tenants, db_session)
+    await put_rsvp_row(db_session, a, sid, maya, status="going", attended=False)
+    headers = two_tenants.headers(a.users["member"], a.id)
+
+    before = (await client.get(f"/participants/{maya}/timeline", headers=headers)).text
+    await everyone_may_read(db_session, a)
+    after = (await client.get(f"/participants/{maya}/timeline", headers=headers)).text
+
+    assert SUMMARY not in before
+    assert SUMMARY in after
+    assert not any(secret in after for secret in SECRETS)

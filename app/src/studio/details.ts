@@ -2,7 +2,12 @@
 import type { Translator } from "@/i18n/translate";
 
 /** What `PATCH /tenant` takes: only what changed. */
-export type StudioChange = { name?: string; timezone?: string; modules?: string[] };
+export type StudioChange = {
+  name?: string;
+  timezone?: string;
+  modules?: string[];
+  report_summary_visibility?: "attendees" | "everyone";
+};
 
 export type StudioOutcome = "ok" | "bookingInUse" | "forbidden" | "unreachable" | "error";
 
