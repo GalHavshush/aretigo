@@ -39,14 +39,33 @@ type RowProps = {
   muted?: boolean; // a row that is set aside (archived)
   left?: ReactNode; // before the label: a colour dot
   plain?: boolean; // a button without a chevron: Sign out
+  help?: { label: string; onPress: () => void }; // a "?" button after the label that opens an explanation
 };
 
-export function ListRow({ label, value, note, muted, onPress, right, danger, plain, left }: RowProps) {
+export function ListRow({ label, value, note, muted, onPress, right, danger, plain, left, help }: RowProps) {
+  const { colors } = useTheme();
   const body = (
     <>
       {left}
       <View style={styles.label}>
-        <Text color={danger ? "danger" : muted ? "textMuted" : "text"}>{label}</Text>
+        <View style={styles.labelLine}>
+          <Text color={danger ? "danger" : muted ? "textMuted" : "text"} style={styles.labelText}>
+            {label}
+          </Text>
+          {help && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={help.label}
+              onPress={help.onPress}
+              hitSlop={10}
+              style={[styles.help, { borderColor: colors.textMuted }]}
+            >
+              <Text variant="caption" color="textMuted">
+                ?
+              </Text>
+            </Pressable>
+          )}
+        </View>
         {note && (
           <Text variant="caption" color="textMuted">
             {note}
@@ -78,5 +97,8 @@ const styles = StyleSheet.create({
   line: { height: 1, marginStart: space.lg },
   row: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.md, paddingHorizontal: space.lg },
   label: { flex: 1, paddingVertical: space.sm },
+  labelLine: { flexDirection: "row", alignItems: "center", gap: space.sm },
+  labelText: { flexShrink: 1 },
+  help: { width: 22, height: 22, borderRadius: 11, borderWidth: 1, alignItems: "center", justifyContent: "center" },
   right: { justifyContent: "center" },
 });

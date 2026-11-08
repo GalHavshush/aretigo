@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } 
 import { useSession } from "@/auth/session";
 import { Button } from "@/components/button";
 import { ChoiceSheet } from "@/components/choice-sheet";
+import { HelpSheet } from "@/components/help-sheet";
 import { ListGroup, ListRow } from "@/components/list-group";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
@@ -25,6 +26,7 @@ export default function StudioDetails() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
+  const [help, setHelp] = useState<"timezone" | "booking" | "summaries" | null>(null);
 
   if (!studio) return null;
 
@@ -64,9 +66,15 @@ export default function StudioDetails() {
             />
           </View>
           <ListGroup>
-            <ListRow label={t("studio.timezone")} value={studio.timezone.replace(/_/g, " ")} onPress={() => setPicking(true)} />
+            <ListRow
+              label={t("studio.timezone")}
+              value={studio.timezone.replace(/_/g, " ")}
+              onPress={() => setPicking(true)}
+              help={{ label: t("help.about", { name: t("studio.timezone") }), onPress: () => setHelp("timezone") }}
+            />
             <ListRow
               label={t("studio.booking")}
+              help={{ label: t("help.about", { name: t("studio.booking") }), onPress: () => setHelp("booking") }}
               right={
                 <Switch
                   accessibilityLabel={t("studio.booking")}
@@ -79,6 +87,7 @@ export default function StudioDetails() {
             />
             <ListRow
               label={t("studio.summaries")}
+              help={{ label: t("help.about", { name: t("studio.summaries") }), onPress: () => setHelp("summaries") }}
               right={
                 <Switch
                   accessibilityLabel={t("studio.summaries")}
@@ -90,8 +99,6 @@ export default function StudioDetails() {
               }
             />
           </ListGroup>
-          <Text color="textMuted">{t("studio.hint")}</Text>
-          <Text color="textMuted">{t("studio.summariesHint")}</Text>
           {message && (
             <Text color="danger" accessibilityRole="alert">
               {message}
@@ -99,6 +106,7 @@ export default function StudioDetails() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
+      {help && <HelpSheet title={t(`studio.${help}`)} body={t(`studio.${help}Help`)} onClose={() => setHelp(null)} />}
       {picking && (
         <ChoiceSheet
           title={t("studio.timezone")}
