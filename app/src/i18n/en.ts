@@ -118,6 +118,8 @@ export const en = {
   "studio.saveName": "Save name",
   "studio.timezone": "Timezone",
   "studio.booking": "Booking (seats and waitlist)",
+  "studio.summaries": "Everyone reads class summaries",
+  "studio.summariesHint": "Off: a member reads a class's summary only if they attended it. On: every member of the studio can read every summary. The rest of a report stays with coaches and owners.",
   "studio.hint": "Changing the timezone moves the hour classes are shown at; classes already scheduled keep their moment in time.",
   "studio.bookingInUse": "Booking is still in use: change booking classes to RSVP, or end them, first.",
   "studio.forbidden": "Only an owner can change the studio.",

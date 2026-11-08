@@ -31,6 +31,8 @@ export type Studio = {
   role: string;
   timezone: string;
   modules: string[];
+  // who reads a class report's summary besides staff: members who attended it, or every member
+  reportSummaryVisibility: "attendees" | "everyone";
   // who they are in this studio (what their timeline hangs on); null if the API names none
   participantId: string | null;
 };
@@ -89,6 +91,7 @@ async function fetchStudio(me: Me, id: string): Promise<Studio | SelectResult> {
         role: membership.role,
         timezone: data.timezone,
         modules: data.modules,
+        reportSummaryVisibility: data.report_summary_visibility,
         participantId: membership.participant_id,
       };
     }
@@ -260,7 +263,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     try {
       const { data, error, response } = await api.PATCH("/tenant", { body: change });
       if (!response.ok || !data) return studioOutcome(response.status, (error as { detail?: unknown } | undefined)?.detail);
-      setStudio((s) => (s ? { ...s, name: data.name, timezone: data.timezone, modules: data.modules } : s));
+      setStudio((s) =>
+        s
+          ? { ...s, name: data.name, timezone: data.timezone, modules: data.modules, reportSummaryVisibility: data.report_summary_visibility }
+          : s,
+      );
       return "ok";
     } catch {
       return "unreachable";

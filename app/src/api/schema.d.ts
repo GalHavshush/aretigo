@@ -1192,7 +1192,7 @@ export interface paths {
          *     - **Coach or owner:** the whole report (any coach reads all reports) with its notes and their
          *       sharing flags, in the shape the `PUT` returns. `404 session_not_found` for a session of
          *       another studio, `404 report_not_found` when it has no report yet.
-         *     - **Member:** only the `summary`, and only for a session they attended. In every other case
+         *     - **Member:** only the `summary`, and only for a session they attended (or any session when the studio's `report_summary_visibility` is `everyone`). In every other case
          *       (no report, no summary, did not attend, attendance `false` or not recorded, a session of
          *       another studio or none at all) the same `404 report_not_found`, so a member cannot tell
          *       them apart.
@@ -1324,13 +1324,15 @@ export interface paths {
         head?: never;
         /**
          * Update Tenant
-         * @description Change the studio's name, timezone or modules. Owner only. Returns the studio as `GET /tenant`.
+         * @description Change the studio's name, timezone, modules or who reads report summaries. Owner only. Returns the studio as `GET /tenant`.
          *
          *     The slug never changes. A timezone that is not an IANA name is `422 invalid_timezone`; sessions
          *     already made keep their UTC instants (only the hour shown changes), and weekly classes made
          *     from now on follow the new clock. A module that does not exist is `422 unknown_module`.
          *     Switching `booking` off while booking-mode classes are still coming up is
          *     `409 booking_in_use`: change those class types to RSVP, or end them, first.
+         *     `report_summary_visibility` is `attendees` (a member reads a class's summary only if they
+         *     attended) or `everyone`; anything else is `422`.
          */
         patch: operations["update_tenant_tenant_patch"];
         trace?: never;
@@ -2387,6 +2389,11 @@ export interface components {
             modules: string[];
             /** Name */
             name: string;
+            /**
+             * Report Summary Visibility
+             * @enum {string}
+             */
+            report_summary_visibility: "attendees" | "everyone";
             /** Slug */
             slug: string;
             /** Timezone */
@@ -2401,6 +2408,8 @@ export interface components {
             modules?: string[] | null;
             /** Name */
             name?: string | null;
+            /** Report Summary Visibility */
+            report_summary_visibility?: ("attendees" | "everyone") | null;
             /** Timezone */
             timezone?: string | null;
         };

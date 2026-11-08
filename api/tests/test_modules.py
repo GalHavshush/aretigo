@@ -33,6 +33,7 @@ async def test_every_member_sees_their_own_studios_modules(client, two_tenants, 
         "slug": "studio-a",
         "timezone": "UTC",
         "modules": ["booking"],
+        "report_summary_visibility": "attendees",
     }
     assert other.json()["modules"] == []  # A's flags do not leak into B
 
@@ -42,7 +43,14 @@ async def test_a_new_studio_has_no_modules(client, two_tenants):
 
     response = await client.get("/tenant", headers=two_tenants.headers(a.users["member"], a.id))
 
-    assert set(response.json()) == {"id", "name", "slug", "timezone", "modules"}
+    assert set(response.json()) == {
+        "id",
+        "name",
+        "slug",
+        "timezone",
+        "modules",
+        "report_summary_visibility",
+    }
     assert response.json()["modules"] == []
 
 

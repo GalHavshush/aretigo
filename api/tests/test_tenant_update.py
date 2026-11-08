@@ -50,6 +50,7 @@ async def test_an_owner_changes_name_timezone_and_modules(client, two_tenants, d
         "slug": "studio-a",
         "timezone": "Asia/Jerusalem",
         "modules": ["booking"],
+        "report_summary_visibility": "attendees",
     }
     again = await client.get("/tenant", headers=owner(two_tenants, a))
     assert again.json() == response.json()
@@ -192,3 +193,26 @@ async def test_another_studios_booking_classes_do_not_block(client, two_tenants,
     response = await client.patch("/tenant", json={"modules": []}, headers=owner(two_tenants, a))
 
     assert response.status_code == 200
+
+
+async def test_an_owner_opens_and_closes_report_summaries(client, two_tenants):
+    a = two_tenants.a
+    first = await client.patch(
+        "/tenant", json={"report_summary_visibility": "everyone"}, headers=owner(two_tenants, a)
+    )
+    second = await client.patch(
+        "/tenant", json={"report_summary_visibility": "attendees"}, headers=owner(two_tenants, a)
+    )
+
+    assert first.json()["report_summary_visibility"] == "everyone"
+    assert second.json()["report_summary_visibility"] == "attendees"
+
+
+async def test_an_unknown_visibility_is_refused(client, two_tenants):
+    response = await client.patch(
+        "/tenant",
+        json={"report_summary_visibility": "public"},
+        headers=owner(two_tenants, two_tenants.a),
+    )
+
+    assert response.status_code == 422

@@ -43,6 +43,12 @@ class Tenant(Base):
     """One studio. Every tenant-owned table later carries a tenant_id pointing here."""
 
     __tablename__ = "tenants"
+    __table_args__ = (
+        CheckConstraint(
+            "report_summary_visibility IN ('attendees', 'everyone')",
+            name="ck_tenants_report_summary_visibility",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
     name: Mapped[str]
@@ -55,6 +61,9 @@ class Tenant(Base):
     # The optional modules this studio has switched on, e.g. ["booking"]. Set by the seed script for
     # now. Names are checked against KNOWN_MODULES (app/deps.py) where they are used, not here.
     modules: Mapped[list[str]] = mapped_column(JSONB, server_default=text("'[]'::jsonb"))
+    # Who may read a class report's summary besides coaches and owners: "attendees" (only members
+    # who attended that class) or "everyone" (every member of the studio).
+    report_summary_visibility: Mapped[str] = mapped_column(server_default="attendees")
 
 
 class Membership(Base):
