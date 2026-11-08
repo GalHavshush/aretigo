@@ -17,7 +17,7 @@ export const he: Dictionary = {
   "role.coach": "מאמן/ת",
   "role.member": "מתאמן/ת",
   "logo.label": "לוגו הסטודיו",
-  "login.title": "ברוכים\nהשבים",
+  "login.title": "ברוכים השבים",
   "login.email": "אימייל",
   "login.password": "סיסמה",
   "login.signIn": "התחברות",
