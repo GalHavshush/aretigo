@@ -3827,7 +3827,7 @@
     },
     "/me": {
       "delete": {
-        "description": "Delete the logged-in user's own account, confirmed with their current password.\n\nThis cannot be undone. Everything that identifies them is erased or anonymized in one\ntransaction (see `app/deletion.py` for exactly what), and every login of theirs stops working\nat once. A wrong password is `403 invalid_password`; an account without a password cannot be\nconfirmed yet (`409 reauthentication_unavailable`; Google/Apple accounts, step 53); the only\nowner of a studio that still has other members gets `409 transfer_ownership_first`.",
+        "description": "Delete the logged-in user's own account, confirmed with their current password.\n\nThis cannot be undone. Everything that identifies them is erased or anonymized in one\ntransaction (see `app/deletion.py` for exactly what), and every login of theirs stops working\nat once. A wrong password is `403 invalid_password`; an account without a password cannot be\nconfirmed yet (`409 reauthentication_unavailable`; Google/Apple accounts, step 53); the only\nowner of a studio that still has other members gets `409 transfer_ownership_first`, and a coach\nwith an upcoming class or a running series (in any studio) gets `409 coach_has_upcoming_classes`.",
         "operationId": "delete_me_me_delete",
         "requestBody": {
           "content": {

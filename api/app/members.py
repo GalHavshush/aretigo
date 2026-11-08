@@ -2,21 +2,19 @@
 someone (step 52b) and leaving (step 56)."""
 
 import uuid
-from datetime import UTC, datetime
 from typing import Annotated, Literal
-from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel
-from sqlalchemy import exists, or_, select
+from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.attendance import CoachCtx
 from app.class_types import OwnerCtx
 from app.db import get_session
-from app.deletion import erase_from_studio
+from app.deletion import erase_from_studio, teaches_upcoming_classes
 from app.deps import TenantCtx
-from app.models import ClassSeries, ClassSession, Membership, Participant, Tenant, User
+from app.models import Membership, Participant, User
 
 router = APIRouter(prefix="/members", tags=["members"])
 
@@ -70,27 +68,6 @@ async def list_members(
     (a member gets `403 insufficient_role`). Only an owner sees the emails."""
     rows = await member_rows(session, ctx.tenant_id)
     return [member_out(row, show_email=ctx.role == "owner") for row in rows]
-
-
-async def teaches_upcoming_classes(
-    session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID
-) -> bool:
-    """A scheduled class that has not started, or a series that still generates classes."""
-    now = datetime.now(UTC)
-    timezone = await session.scalar(select(Tenant.timezone).where(Tenant.id == tenant_id))
-    studio_today = datetime.now(ZoneInfo(timezone)).date()  # series dates are the studio's dates
-    upcoming_session = exists().where(
-        ClassSession.tenant_id == tenant_id,
-        ClassSession.coach_id == user_id,
-        ClassSession.status == "scheduled",
-        ClassSession.starts_at > now,
-    )
-    running_series = exists().where(
-        ClassSeries.tenant_id == tenant_id,
-        ClassSeries.coach_id == user_id,
-        or_(ClassSeries.last_date.is_(None), ClassSeries.last_date >= studio_today),
-    )
-    return bool(await session.scalar(select(upcoming_session | running_series)))
 
 
 async def lock_owners(session: AsyncSession, tenant_id: uuid.UUID) -> None:

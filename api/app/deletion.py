@@ -11,29 +11,60 @@ is a change to this file only.
   have not started (so a dead account cannot hold a seat).
 - **Kept, anonymously:** their participant rows (renamed), their past RSVPs and attendance, and the
   class-level reports. These are the studio's own history of its classes.
-- **Refused:** the only owner of a studio that still has other members.
+- **Refused:** the only owner of a studio that still has other members, and a coach with an
+  upcoming class or a running series in any studio (hand those over first).
 """
 
 import uuid
 from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
-from sqlalchemy import delete, exists, select, update
+from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
 from app.auth import lock_user, revoke_all_families
 from app.bookings import booking_applies, promote_waitlist
-from app.models import ClassSession, ClassType, Membership, Participant, ParticipantNote, Rsvp, User
+from app.models import (
+    ClassSeries,
+    ClassSession,
+    ClassType,
+    Membership,
+    Participant,
+    ParticipantNote,
+    Rsvp,
+    Tenant,
+    User,
+)
 
 DELETED_NAME = "Deleted user"
 
 
+async def teaches_upcoming_classes(
+    session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID
+) -> bool:
+    """A scheduled class that has not started, or a series that still generates classes."""
+    now = datetime.now(UTC)
+    timezone = await session.scalar(select(Tenant.timezone).where(Tenant.id == tenant_id))
+    studio_today = datetime.now(ZoneInfo(timezone)).date()  # series dates are the studio's dates
+    upcoming_session = exists().where(
+        ClassSession.tenant_id == tenant_id,
+        ClassSession.coach_id == user_id,
+        ClassSession.status == "scheduled",
+        ClassSession.starts_at > now,
+    )
+    running_series = exists().where(
+        ClassSeries.tenant_id == tenant_id,
+        ClassSeries.coach_id == user_id,
+        or_(ClassSeries.last_date.is_(None), ClassSeries.last_date >= studio_today),
+    )
+    return bool(await session.scalar(select(upcoming_session | running_series)))
+
+
 async def _refuse_if_last_owner(session: AsyncSession, user_id: uuid.UUID) -> None:
     """Deleting the only owner of a studio that still has other members would leave it without
-    anyone in charge. They must hand over ownership first (`409 transfer_ownership_first`).
-    ponytail: ownership cannot be transferred yet (roles are set by the seed), so until it can, a
-    studio's only owner cannot delete their account while the studio has other members."""
+    anyone in charge. They must hand over ownership first (`409 transfer_ownership_first`)."""
     other_owner, other_member = aliased(Membership), aliased(Membership)
     stranded = await session.scalar(
         select(Membership.tenant_id)
@@ -53,6 +84,17 @@ async def _refuse_if_last_owner(session: AsyncSession, user_id: uuid.UUID) -> No
     )
     if stranded is not None:
         raise HTTPException(status_code=409, detail="transfer_ownership_first")
+
+
+async def _refuse_if_teaching(session: AsyncSession, user_id: uuid.UUID) -> None:
+    """A coach with an upcoming class or a running series, in any studio, hands those over first
+    (`409 coach_has_upcoming_classes`), as when leaving or being removed from one studio."""
+    studios = await session.scalars(
+        select(Membership.tenant_id).where(Membership.user_id == user_id)
+    )
+    for tenant_id in studios.all():
+        if await teaches_upcoming_classes(session, tenant_id, user_id):
+            raise HTTPException(status_code=409, detail="coach_has_upcoming_classes")
 
 
 async def leave_upcoming_classes(
@@ -105,6 +147,7 @@ async def delete_account(session: AsyncSession, user: User) -> None:
     now = datetime.now(UTC)
     await lock_user(session, user.id)
     await _refuse_if_last_owner(session, user.id)
+    await _refuse_if_teaching(session, user.id)
     await revoke_all_families(session, user.id, now)
     await leave_upcoming_classes(session, user.id, now)
 
