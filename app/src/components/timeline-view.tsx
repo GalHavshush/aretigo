@@ -6,6 +6,7 @@ import { useSession } from "@/auth/session";
 import { Button } from "@/components/button";
 import { ChoiceSheet } from "@/components/choice-sheet";
 import { ListGroup, ListRow } from "@/components/list-group";
+import { NotesCard } from "@/components/notes-card";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
@@ -49,16 +50,21 @@ export function TimelineView({ id, name }: { id: string; name?: string }) {
         contentContainerStyle={{ padding: space.xl, paddingBottom: insets.bottom + space.xl }}
         ItemSeparatorComponent={() => <View style={styles.gap} />}
         ListHeaderComponent={
-          timeline.person && current ? (
-            <View style={styles.group}>
-              <ListGroup>
-                <ListRow label={t("timeline.group")} value={current} onPress={owner ? () => setPicking(true) : undefined} />
-              </ListGroup>
-              {refused && (
-                <Text color="danger" accessibilityRole="alert">
-                  {groupMessage(t, refused)}
-                </Text>
+          timeline.person ? (
+            <View>
+              {current && (
+                <View style={styles.group}>
+                  <ListGroup>
+                    <ListRow label={t("timeline.group")} value={current} onPress={owner ? () => setPicking(true) : undefined} />
+                  </ListGroup>
+                  {refused && (
+                    <Text color="danger" accessibilityRole="alert">
+                      {groupMessage(t, refused)}
+                    </Text>
+                  )}
+                </View>
               )}
+              <NotesCard participantId={id} name={timeline.person.name} timeZone={zone} now={now} />
             </View>
           ) : undefined
         }
