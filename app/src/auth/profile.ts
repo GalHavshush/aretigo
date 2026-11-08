@@ -29,6 +29,7 @@ export function profileOutcome(status: number, detail: unknown): ProfileOutcome 
   if (status === 403 && detail === "invalid_password") return "wrongPassword";
   if (status === 409 && detail === "reauthentication_unavailable") return "noPassword";
   if (status === 409 && detail === "email_taken") return "emailTaken";
+  if (status === 404 && detail === "email_change_not_found") return "linkDead";
   if (status === 422 && detail === "password_unchanged") return "unchanged";
   if (status === 422 && detail === "email_unchanged") return "emailUnchanged";
   if (status === 502 && detail === "email_failed") return "emailFailed";

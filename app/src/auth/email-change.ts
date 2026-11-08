@@ -14,3 +14,14 @@ export async function requestEmailChange(newEmail: string, currentPassword: stri
     return "unreachable";
   }
 }
+
+/** Confirms the change with the token from the emailed link. The server ends every login of the account, this one included. */
+export async function confirmEmailChange(token: string): Promise<ProfileOutcome> {
+  try {
+    const { error, response } = await api.POST("/me/email/confirm", { body: { token } });
+    if (response.ok) return "ok";
+    return profileOutcome(response.status, (error as { detail?: unknown } | undefined)?.detail);
+  } catch {
+    return "unreachable";
+  }
+}

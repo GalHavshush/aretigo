@@ -91,6 +91,7 @@ function Navigator() {
       </Stack.Protected>
       {/* The links in a reset or an invitation email open here whether the person is signed in or not. */}
       <Stack.Screen name="reset-password" />
+      <Stack.Screen name="confirm-email" />
       <Stack.Screen name="invite" />
     </Stack>
   );
