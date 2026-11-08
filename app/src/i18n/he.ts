@@ -594,6 +594,8 @@ export const he: Dictionary = {
   "summary.noteHint": "רק אתם וצוות הסטודיו יכולים לראות את ההערה הזו.",
   "summary.none": "עדיין אין סיכום לשיעור הזה.",
   "timeline.noteMeta": "{name} · {kind}",
+  "timeline.noteBy": "מאת {name}",
+  "myNotes.title": "ממאמנים/ות שלכם",
   "plan.waitlist": "ברשימת ההמתנה",
   "plan.notAnswered": "ללא תשובה",
   "plan.seatsLeft.one": "נשאר מקום אחד",

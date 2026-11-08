@@ -521,7 +521,7 @@ async def test_a_member_sees_only_the_notes_shared_with_them(client, two_tenants
     assert "private" not in response.text
 
 
-async def test_a_member_never_sees_the_author_or_the_flag(client, two_tenants, db_session):
+async def test_a_member_sees_the_author_name_but_not_the_id_or_the_flag(client, two_tenants, db_session):
     a = two_tenants.a
     sid = await a_session(db_session, a)
     maya = await participant(db_session, a, "member")
@@ -529,7 +529,7 @@ async def test_a_member_never_sees_the_author_or_the_flag(client, two_tenants, d
 
     response = await as_member(client, two_tenants, a, maya)
 
-    assert set(response.json()[0]) == {"id", "session_id", "body", "created_at"}
+    assert set(response.json()[0]) == {"id", "session_id", "body", "author_name", "created_at"}
     assert str(a.users["coach"]) not in response.text
 
 

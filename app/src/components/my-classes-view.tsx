@@ -7,6 +7,7 @@ import { useSession, type Studio } from "@/auth/session";
 import { Button } from "@/components/button";
 import { ClassList, DateRow } from "@/components/class-list";
 import { PageHeader } from "@/components/page-header";
+import { MyNotesCard } from "@/components/my-notes-card";
 import { Pill } from "@/components/pill";
 import { Screen } from "@/components/screen";
 import { Segmented } from "@/components/segmented";
@@ -19,6 +20,7 @@ import { groupPast, monthStats, pastLine, splitByNow } from "@/schedule/my-class
 import { planLabel } from "@/schedule/plan";
 import { entryStatus, sharedNotes, statusLabel, type TimelineEntry } from "@/schedule/timeline";
 import { useNow } from "@/schedule/use-now";
+import { useMyNotes } from "@/schedule/use-my-notes";
 import { useTimeline } from "@/schedule/use-timeline";
 import { useWeekStart } from "@/schedule/use-week-start";
 import { space } from "@/theme/tokens";
@@ -35,6 +37,7 @@ export function MyClassesView({ id }: { id: string }) {
   const t = useT();
   const { firstDay } = useWeekStart();
   const timeline = useTimeline(id);
+  const myNotes = useMyNotes(id);
   const now = useNow(60_000);
   const [tab, setTab] = useState<Tab>("past");
   const zone = studio.timezone;
@@ -42,7 +45,7 @@ export function MyClassesView({ id }: { id: string }) {
 
   const { upcoming, past } = useMemo(() => splitByNow(items ?? [], now), [items, now]);
   const groups = useMemo(() => groupPast(past, now, zone, firstDay, t), [past, now, zone, firstDay, t]);
-  const stats = monthStats(items ?? [], now, zone);
+  const stats = monthStats(items ?? [], now, zone, myNotes);
   const month = new Intl.DateTimeFormat(t.locale, { timeZone: zone, month: "long" }).format(new Date(now));
 
   const row = (e: TimelineEntry, line: string | null, tag: ReactNode, open: () => void) => {
@@ -99,6 +102,7 @@ export function MyClassesView({ id }: { id: string }) {
               <Tile figure label={t("myClasses.attendedIn", { month })} value={String(stats.attended)} />
               <Tile figure label={t("myClasses.notesFromCoaches")} value={String(stats.notes)} />
             </View>
+            <MyNotesCard notes={myNotes} timeZone={zone} now={now} />
             <Segmented
               value={tab}
               onChange={setTab}

@@ -18,7 +18,7 @@ const entry = (id: string, starts_at: string, over: Partial<TimelineEntry> = {})
   notes: [],
   ...over,
 });
-const note = { id: "n", body: "x", created_at: "2026-10-27T00:00:00Z" };
+const note = { id: "n", body: "x", author_name: "Cody", created_at: "2026-10-27T00:00:00Z" };
 
 test("classes ahead come soonest first and the rest keep their newest-first order", () => {
   const items = [entry("c", "2026-11-05T09:00:00Z"), entry("b", "2026-10-30T09:00:00Z"), entry("a", "2026-10-28T09:00:00Z")];
@@ -58,4 +58,10 @@ test("the line under a past class says what there is to read, else what the pers
   expect(pastLine(t, entry("a", "2026-10-27T09:00:00Z", { notes: [note] }))).toBe("Note for you");
   expect(pastLine(t, entry("a", "2026-10-27T09:00:00Z", { booking: "going" }))).toBe("You said Going");
   expect(pastLine(t, entry("a", "2026-10-27T09:00:00Z"))).toBeNull();
+});
+
+test("a shared note written outside a class counts in its month", () => {
+  const outside = [{ created_at: "2026-10-05T10:00:00Z" }, { created_at: "2026-09-30T10:00:00Z" }];
+
+  expect(monthStats([], NOW, Z, outside)).toEqual({ attended: 0, notes: 1 });
 });

@@ -17,7 +17,7 @@ const entry = (id: string, starts_at: string, over: Partial<TimelineEntry> = {})
   notes: [],
   ...over,
 });
-const note = (id: string, created_at: string, shared?: boolean) => ({ id, body: id, created_at, shared_with_member: shared });
+const note = (id: string, created_at: string, shared?: boolean) => ({ id, body: id, created_at, author_name: "Cody", shared_with_member: shared });
 
 test("next classes are the answered ones still ahead, soonest first, never cancelled or answered no", () => {
   const sessions = [

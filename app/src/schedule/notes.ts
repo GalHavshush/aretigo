@@ -49,3 +49,11 @@ export function noteMessage(t: Translator, outcome: NoteOutcome): string | null 
       return t("notes.error");
   }
 }
+
+/** A note as the person it is about reads it. The server leaves the flag out for a member; on a staff
+ *  member's own tab it is there and decides. */
+export type OwnNote = Pick<StandaloneNote, "id" | "body" | "author_name" | "created_at"> & { session_id: string | null; shared_with_member?: boolean };
+
+/** The notes to show a person about themselves outside a class: not those inside a class report (the
+ *  class shows those), and never one marked private. Newest first, as sent. */
+export const ownNotes = (notes: OwnNote[]): OwnNote[] => notes.filter((n) => n.session_id === null && n.shared_with_member !== false);
