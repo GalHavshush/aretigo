@@ -10,6 +10,7 @@ from app.attendance_counts import router as attendance_counts_router
 from app.auth import router as auth_router
 from app.bookings import router as bookings_router
 from app.class_types import router as class_types_router
+from app.cron import router as cron_router
 from app.db import get_session
 from app.email_change import router as email_change_router
 from app.groups import router as groups_router
@@ -34,6 +35,7 @@ app.include_router(tenant_router)  # the active studio's settings (enabled modul
 app.include_router(class_types_router)  # what a studio offers (BJJ, Pilates...)
 app.include_router(groups_router)  # who the studio's people and classes are for (Kids, Adults...)
 app.include_router(sessions_router)  # one occurrence of a class: when, and who teaches
+app.include_router(cron_router)  # scheduled work, called by a timer with a secret
 app.include_router(series_router)  # weekly rules that sessions are generated from
 app.include_router(bookings_router)  # RSVPs, seats and the waitlist
 app.include_router(attendance_router)  # who actually came

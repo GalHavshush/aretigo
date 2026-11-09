@@ -2624,6 +2624,24 @@
         "title": "TenantOut",
         "type": "object"
       },
+      "TickOut": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "series": {
+            "title": "Series",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "series",
+          "created"
+        ],
+        "title": "TickOut",
+        "type": "object"
+      },
       "TimelineNote": {
         "properties": {
           "author_name": {
@@ -3511,6 +3529,56 @@
         "summary": "Unarchive Class Type",
         "tags": [
           "class types"
+        ]
+      }
+    },
+    "/cron/tick": {
+      "post": {
+        "description": "Scheduled work, safe to call as often as you like. Today: top up every weekly class that has\nnot ended to its four-week horizon, in every studio (each series knows its own studio). Add-only:\nnothing is ever deleted, and a session that exists is left as it is. One commit per series, so a\nfailing series does not undo the others (it is skipped and the rest go on).\nponytail: no per-studio filter and no run log; add them when there is more than one job.",
+        "operationId": "tick_cron_tick_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-cron-secret",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Cron-Secret"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TickOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tick",
+        "tags": [
+          "cron"
         ]
       }
     },
