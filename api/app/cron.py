@@ -1,10 +1,11 @@
 import secrets
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
 from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
@@ -40,7 +41,7 @@ async def tick(session: Annotated[AsyncSession, Depends(get_session)]) -> TickOu
     nothing is ever deleted, and a session that exists is left as it is. One commit per series, so a
     failing series does not undo the others (it is skipped and the rest go on).
     ponytail: no per-studio filter and no run log; add them when there is more than one job."""
-    today = datetime.now(timezone.utc).date()
+    today = datetime.now(UTC).date()
     ids = (
         await session.scalars(
             select(ClassSeries.id).where(
@@ -58,6 +59,6 @@ async def tick(session: Annotated[AsyncSession, Depends(get_session)]) -> TickOu
         try:
             created += await generate_sessions(session, row)
             await session.commit()
-        except Exception:  # one bad series must not stop the rest
+        except SQLAlchemyError:  # one bad series must not stop the rest
             await session.rollback()
     return TickOut(series=len(ids), created=created)
