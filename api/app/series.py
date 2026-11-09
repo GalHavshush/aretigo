@@ -17,6 +17,7 @@ from app.bookings import booking_applies, promote_waitlist
 from app.class_types import OwnerCtx
 from app.db import get_session
 from app.models import ClassSeries, ClassSession, ClassType, Rsvp, Tenant
+from app.push import queue_class_notices
 from app.sessions import CoachCtx, check_class_and_coach, is_staff, sessions_with_history
 
 router = APIRouter(prefix="/series", tags=["series"])
@@ -325,6 +326,7 @@ async def update_series(
         )
     )
     follow = [s for s in future if not s.is_overridden]
+    starts_before = {s.id: s.starts_at for s in follow}
     timezone = await session.scalar(select(Tenant.timezone).where(Tenant.id == row.tenant_id))
     tz = ZoneInfo(timezone)
     try:
@@ -353,6 +355,9 @@ async def update_series(
         if await booking_applies(session, ctx.tenant_id, mode):
             for s in follow:
                 await promote_waitlist(session, s.id, s.capacity)
+    moved = [s.id for s in follow if s.starts_at != starts_before[s.id]]
+    if moved:  # one push per person, even if several of their classes moved
+        await queue_class_notices(session, "moved", moved)
     result = SeriesEditOut(
         **SeriesOut.model_validate(row).model_dump(),
         sessions_updated=len(follow),
@@ -414,6 +419,7 @@ async def end_series(
     await session.execute(
         update(ClassSession).where(ClassSession.id.in_(booked)).values(status="cancelled")
     )
+    await queue_class_notices(session, "cancelled", list(booked))
     row.last_date = min(row.last_date or today, today)
     result = SeriesEndOut(
         **SeriesOut.model_validate(row).model_dump(),

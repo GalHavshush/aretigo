@@ -1,5 +1,5 @@
 """Sending push notifications (step 68b). Code that causes a notification writes a `PushOutbox` row in
-its own transaction (`queue_waitlist_promotions`); `send_pending`, run by `POST /cron/tick`, delivers
+its own transaction (`queue_waitlist_promotions`, `queue_class_notices`); `send_pending`, run by `POST /cron/tick`, delivers
 the rows through a `PushSender`. Like `mailer.py`, tests swap the sender for a fake.
 
 Delivery is at-least-once: if the process dies after Expo accepted a message but before the row is
@@ -9,7 +9,7 @@ marked sent, the next tick sends it again. A missed notification is worse than a
 import uuid
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from typing import Annotated, Protocol
+from typing import Annotated, Literal, Protocol
 from zoneinfo import ZoneInfo
 
 import httpx
@@ -25,6 +25,7 @@ from app.models import (
     PushOutbox,
     PushToken,
     RefreshToken,
+    Rsvp,
     Tenant,
     User,
 )
@@ -35,16 +36,32 @@ BATCH = 100  # Expo accepts at most 100 messages per request
 # What Expo says about a token that no phone answers to any more: the app was uninstalled.
 DEAD_TOKEN = "DeviceNotRegistered"
 
-# The words of the notifications, by the recipient's language (`users.locale`); like the invite email,
-# there is no app around a notification to translate a code. Unknown languages get English.
+# The words of the notifications, by kind and by the recipient's language (`users.locale`); like the
+# invite email, there is no app around a notification to translate a code. Unknown languages get
+# English. `*_many` is for a person affected by several classes in one change.
 TEXTS = {
     "en": {
-        "title": "You're in!",
-        "waitlist_promoted": "A seat opened up in {name} on {when}.",
+        "promoted": {"title": "You're in!", "body": "A seat opened up in {name} on {when}."},
+        "cancelled": {"title": "Class cancelled", "body": "{name} on {when} was cancelled."},
+        "cancelled_many": {
+            "title": "Classes cancelled",
+            "body": "{n} of your classes were cancelled.",
+        },
+        "moved": {"title": "Class time changed", "body": "{name} moved to {when}."},
+        "moved_many": {
+            "title": "Class times changed",
+            "body": "{n} of your classes changed time.",
+        },
     },
     "he": {
-        "title": "יש לך מקום!",
-        "waitlist_promoted": "התפנה מקום בשיעור {name} ב-{when}.",
+        "promoted": {"title": "יש לך מקום!", "body": "התפנה מקום בשיעור {name} ב-{when}."},
+        "cancelled": {"title": "השיעור בוטל", "body": "השיעור {name} ב-{when} בוטל."},
+        "cancelled_many": {"title": "שיעורים בוטלו", "body": "{n} מהשיעורים שלך בוטלו."},
+        "moved": {"title": "שעת השיעור השתנתה", "body": "השיעור {name} הוזז ל-{when}."},
+        "moved_many": {
+            "title": "שעות השיעורים השתנו",
+            "body": "{n} מהשיעורים שלך שינו שעה.",
+        },
     },
 }
 
@@ -103,6 +120,11 @@ def get_push_sender() -> PushSender:
 PushSenderDep = Annotated[PushSender, Depends(get_push_sender)]
 
 
+def _when(starts_at: datetime, timezone: str) -> str:
+    # Numeric on purpose: day and month names would need translating, a number reads the same.
+    return starts_at.astimezone(ZoneInfo(timezone)).strftime("%d.%m %H:%M")
+
+
 async def queue_waitlist_promotions(
     session: AsyncSession, session_id: uuid.UUID, participant_ids: list[uuid.UUID]
 ) -> None:
@@ -117,23 +139,68 @@ async def queue_waitlist_promotions(
             .where(ClassSession.id == session_id)
         )
     ).one()
-    # Numeric on purpose: day and month names would need translating, a number reads the same.
-    when = cls.starts_at.astimezone(ZoneInfo(cls.timezone)).strftime("%d.%m %H:%M")
+    when = _when(cls.starts_at, cls.timezone)
     people = await session.execute(
         select(Participant.user_id, User.locale)
         .join(User, User.id == Participant.user_id)
         .where(Participant.id.in_(participant_ids))
     )
     for user_id, locale in people:
-        text = TEXTS.get(locale, TEXTS["en"])
+        text = TEXTS.get(locale, TEXTS["en"])["promoted"]
         session.add(
             PushOutbox(
                 user_id=user_id,
                 title=text["title"],
-                body=text["waitlist_promoted"].format(name=cls.name, when=when),
+                body=text["body"].format(name=cls.name, when=when),
                 data={"type": "waitlist_promoted", "session_id": str(session_id)},
             )
         )
+
+
+# Who has a stake in a class: a seat, a place in line, or an undecided "maybe". Not "not_going".
+AFFECTED = ("going", "waitlist", "maybe")
+
+
+async def queue_class_notices(
+    session: AsyncSession, kind: Literal["cancelled", "moved"], session_ids: list[uuid.UUID]
+) -> None:
+    """Tell the people in these classes that they were cancelled or moved (step 68c). One outbox row
+    per person, not per class: someone in two of the classes gets one push that counts them. Classes
+    that have already started are skipped, and so are people without an account. Call it after the
+    change is flushed (a moved class is read back with its new time), in the same transaction."""
+    classes = {
+        r.id: r
+        for r in await session.execute(
+            select(ClassSession.id, ClassType.name, ClassSession.starts_at, Tenant.timezone)
+            .select_from(ClassSession)
+            .join(ClassType, ClassType.id == ClassSession.class_type_id)
+            .join(Tenant, Tenant.id == ClassSession.tenant_id)
+            .where(ClassSession.id.in_(session_ids), ClassSession.starts_at > datetime.now(UTC))
+        )
+    }
+    if not classes:
+        return
+    per_user: dict[uuid.UUID, tuple[str, list[uuid.UUID]]] = {}
+    for user_id, locale, sid in await session.execute(
+        select(Participant.user_id, User.locale, Rsvp.session_id)
+        .select_from(Rsvp)
+        .join(Participant, Participant.id == Rsvp.participant_id)
+        .join(User, User.id == Participant.user_id)
+        .where(Rsvp.session_id.in_(classes), Rsvp.status.in_(AFFECTED))
+    ):
+        per_user.setdefault(user_id, (locale, []))[1].append(sid)
+    for user_id, (locale, sids) in per_user.items():
+        words = TEXTS.get(locale, TEXTS["en"])
+        if len(sids) == 1:
+            cls = classes[sids[0]]
+            text = words[kind]
+            body = text["body"].format(name=cls.name, when=_when(cls.starts_at, cls.timezone))
+            data = {"type": f"class_{kind}", "session_id": str(sids[0])}
+        else:
+            text = words[f"{kind}_many"]
+            body = text["body"].format(n=len(sids))
+            data = {"type": f"class_{kind}", "session_ids": sorted(str(i) for i in sids)}
+        session.add(PushOutbox(user_id=user_id, title=text["title"], body=body, data=data))
 
 
 async def send_pending(session: AsyncSession, sender: PushSender) -> int:

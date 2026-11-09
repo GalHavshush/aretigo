@@ -158,7 +158,7 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── deletion.py          what deleting an account erases, anonymizes and keeps (the policy, in one place)
 │   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET, CRON_SECRET, the mail settings SMTP_HOST, SMTP_PORT, EMAIL_FROM, which default to Mailpit, INVITE_LINK_BASE and RESET_LINK_BASE)
 │   ├── db.py                async engine and the per-request session dependency
-│   ├── push.py              push notifications: the outbox rows a waitlist promotion writes (`queue_waitlist_promotions`, text in the person's language) and `send_pending`, which the tick uses to send them through Expo (a `PushSender` interface behind `get_push_sender`)
+│   ├── push.py              push notifications: the outbox rows a waitlist promotion or a cancelled or moved class writes (`queue_waitlist_promotions`, `queue_class_notices`, text in the person's language) and `send_pending`, which the tick uses to send them through Expo (a `PushSender` interface behind `get_push_sender`)
 │   ├── push_tokens.py       PUT /me/push-tokens (remember this phone's Expo push token for the caller; a token another account held moves to them), DELETE /me/push-tokens (forget the caller's own)
 │   ├── models.py            SQLAlchemy models: PushOutbox, PushToken, User, Tenant, Membership, Invite, ClassType, Participant, ClassSeries, ClassSession, Rsvp, ClassReport, ParticipantNote, RefreshToken
 │   ├── mailer.py            sending email: a `Mailer` interface behind a FastAPI dependency (`get_mailer`) and an SMTP implementation; a failed send raises
