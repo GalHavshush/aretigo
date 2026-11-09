@@ -273,6 +273,12 @@ class ClassSession(Base):
     # True once someone changed this series session's times, coach or capacity by hand: editing
     # the series leaves it alone from then on.
     is_overridden: Mapped[bool] = mapped_column(server_default=text("false"))
+    # The instant the series' rule put this session at, set when it is generated and never changed
+    # by moving the session: `starts_at` is when the class is, this is which slot of the rule it
+    # fills. Top-up checks the slot, so a class someone moved still holds its place and the old
+    # slot is not filled again. The series edit moves the slots along with the rule. NULL = not
+    # from a series.
+    series_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         CheckConstraint("status IN ('scheduled', 'cancelled')", name="ck_class_sessions_status"),
         CheckConstraint("capacity >= 1", name="ck_class_sessions_capacity_positive"),
@@ -293,6 +299,9 @@ class ClassSession(Base):
         # One session per series per instant: generating twice adds nothing. NULL series_id (a
         # session made by hand) never collides, since NULLs are distinct in a unique constraint.
         UniqueConstraint("series_id", "starts_at", name="uq_class_sessions_series_id_starts_at"),
+        # One session per slot of the rule: generating twice adds nothing, and a moved session
+        # still occupies its slot (so the top-up does not refill it).
+        UniqueConstraint("series_id", "series_slot", name="uq_class_sessions_series_id_series_slot"),
         # For the schedule query: one studio's sessions in a time window, already in order.
         Index("ix_class_sessions_tenant_id_starts_at", "tenant_id", "starts_at"),
     )

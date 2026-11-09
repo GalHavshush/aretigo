@@ -52,8 +52,11 @@ def occurrences(series: ClassSeries, tz: ZoneInfo, today: date) -> list[tuple[da
 async def generate_sessions(session: AsyncSession, series: ClassSeries) -> int:
     """Create the series' sessions that do not exist yet, within the horizon; returns how many.
 
-    Safe to repeat: `unique (series_id, starts_at)` plus ON CONFLICT DO NOTHING means a session
-    that exists (even a cancelled or edited one) is left exactly as it is.
+    Safe to repeat: `unique (series_id, series_slot)` plus ON CONFLICT DO NOTHING means a slot that
+    already has a session (even a cancelled, edited or moved one) is left exactly as it is. A session
+    someone moved by hand keeps its slot, so the old time is not filled again. A new session that
+    would land on the same instant as another of the series (`unique (series_id, starts_at)`) is
+    skipped too.
     """
     timezone = await session.scalar(select(Tenant.timezone).where(Tenant.id == series.tenant_id))
     tz = ZoneInfo(timezone)
@@ -64,6 +67,7 @@ async def generate_sessions(session: AsyncSession, series: ClassSeries) -> int:
             "coach_id": series.coach_id,
             "capacity": series.capacity,
             "series_id": series.id,
+            "series_slot": starts,
             "starts_at": starts,
             "ends_at": ends,
         }
@@ -74,7 +78,7 @@ async def generate_sessions(session: AsyncSession, series: ClassSeries) -> int:
     inserted = await session.scalars(
         insert(ClassSession)
         .values(rows)
-        .on_conflict_do_nothing(index_elements=["series_id", "starts_at"])
+        .on_conflict_do_nothing()  # on either unique index: the slot, or the instant
         .returning(ClassSession.id)
     )
     return len(inserted.all())
@@ -343,6 +347,18 @@ async def update_series(
                     day = s.starts_at.astimezone(tz).date()
                     s.starts_at = datetime.combine(day, row.start_time, tzinfo=tz).astimezone(UTC)
                     s.ends_at = s.starts_at + timedelta(minutes=row.duration_minutes)
+            if "start_time" in changes:
+                # The slots follow the rule, for every future class of the series: one that was
+                # moved by hand or cancelled keeps its own time but its slot moves, otherwise the
+                # top-up would fill the new slot of that day with a second class.
+                for s in await session.scalars(
+                    select(ClassSession).where(
+                        ClassSession.series_id == row.id,
+                        ClassSession.series_slot > datetime.now(UTC),
+                    )
+                ):
+                    day = s.series_slot.astimezone(tz).date()
+                    s.series_slot = datetime.combine(day, row.start_time, tzinfo=tz).astimezone(UTC)
     except IntegrityError as error:
         if "uq_class_sessions_series_id_starts_at" not in str(error.orig):
             raise
