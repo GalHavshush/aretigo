@@ -280,11 +280,15 @@ export interface paths {
         put?: never;
         /**
          * Tick
-         * @description Scheduled work, safe to call as often as you like. Today: top up every weekly class that has
-         *     not ended to its four-week horizon, in every studio (each series knows its own studio). Add-only:
-         *     nothing is ever deleted, and a session that exists is left as it is. One commit per series, so a
-         *     failing series does not undo the others (it is skipped and the rest go on).
-         *     ponytail: no per-studio filter and no run log; add them when there is more than one job.
+         * @description Scheduled work, safe to call as often as you like. Two jobs, in this order:
+         *
+         *     1. Top up every weekly class that has not ended to its four-week horizon, in every studio (each
+         *        series knows its own studio). Add-only: nothing is ever deleted, and a session that exists
+         *        is left as it is. One commit per series, so a failing series does not undo the others (it is
+         *        skipped and the rest go on).
+         *     2. Send the push notifications waiting in the outbox (`push.py`; step 68b).
+         *
+         *     ponytail: no per-studio filter and no run log; add them when there are more jobs.
          */
         post: operations["tick_cron_tick_post"];
         delete?: never;
@@ -2528,6 +2532,8 @@ export interface components {
         TickOut: {
             /** Created */
             created: number;
+            /** Pushes Sent */
+            pushes_sent: number;
             /** Series */
             series: number;
         };

@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     # What the timer sends in `X-Cron-Secret` to call `POST /cron/tick` (step 67). Anyone holding it can
     # trigger the scheduled work, so it never lives in git.
     cron_secret: str
+    # Expo's push service (step 68b). The URL is a setting so a test or a local check can point it at a
+    # fake; the access token is only needed if the Expo project turned on "enhanced security".
+    expo_push_url: str = "https://exp.host/--/api/v2/push/send"
+    expo_access_token: str | None = None
     # Outgoing mail. The defaults are the local Mailpit from `docker compose up -d`, so dev and CI
     # need nothing; production sets all three to its provider.
     smtp_host: str = "localhost"
