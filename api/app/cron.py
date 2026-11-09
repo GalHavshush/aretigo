@@ -1,0 +1,64 @@
+import secrets
+from datetime import UTC, datetime
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Header, HTTPException
+from pydantic import BaseModel
+from sqlalchemy import or_, select
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.config import Settings, get_settings
+from app.db import get_session
+from app.models import ClassSeries
+from app.series import generate_sessions
+
+router = APIRouter(prefix="/cron", tags=["cron"])
+
+
+def require_cron_secret(
+    settings: Annotated[Settings, Depends(get_settings)],
+    x_cron_secret: Annotated[str | None, Header()] = None,
+) -> None:
+    """A timer, not a person, calls this: it proves itself with the shared secret. A missing or wrong
+    one gets `404`, so the route looks absent to anyone probing. `compare_digest` takes the same time
+    however many characters match."""
+    if x_cron_secret is None or not secrets.compare_digest(
+        x_cron_secret.encode(), settings.cron_secret.encode()
+    ):
+        raise HTTPException(status_code=404, detail="Not Found")
+
+
+class TickOut(BaseModel):
+    series: int  # how many weekly classes were looked at
+    created: int  # how many sessions were added in all
+
+
+@router.post("/tick", dependencies=[Depends(require_cron_secret)])
+async def tick(session: Annotated[AsyncSession, Depends(get_session)]) -> TickOut:
+    """Scheduled work, safe to call as often as you like. Today: top up every weekly class that has
+    not ended to its four-week horizon, in every studio (each series knows its own studio). Add-only:
+    nothing is ever deleted, and a session that exists is left as it is. One commit per series, so a
+    failing series does not undo the others (it is skipped and the rest go on).
+    ponytail: no per-studio filter and no run log; add them when there is more than one job."""
+    today = datetime.now(UTC).date()
+    ids = (
+        await session.scalars(
+            select(ClassSeries.id).where(
+                or_(ClassSeries.last_date.is_(None), ClassSeries.last_date >= today)
+            )
+        )
+    ).all()
+    created = 0
+    for series_id in ids:
+        row = await session.scalar(
+            select(ClassSeries).where(ClassSeries.id == series_id).with_for_update()
+        )
+        if row is None:  # deleted since the list was read
+            continue
+        try:
+            created += await generate_sessions(session, row)
+            await session.commit()
+        except SQLAlchemyError:  # one bad series must not stop the rest
+            await session.rollback()
+    return TickOut(series=len(ids), created=created)

@@ -134,6 +134,7 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── groups.py            GET/POST /groups, PUT/DELETE /groups/{id} (a studio's groups, such as Kids and Adults; writes are owner-only; a studio always keeps one group; "everyone" is not a group)
 │   ├── sessions.py          POST/GET /sessions, GET/PATCH /sessions/{id}, POST /sessions/{id}/cancel, DELETE /sessions/{id} (a mistaken session, only while nothing is recorded on it and it is not part of a series); the helpers the other session files share (own_session, is_staff, sessions_with_history)
 │   ├── bookings.py          PUT /sessions/{id}/rsvp (going / not_going / maybe; seats are limited in booking mode, with a waitlist and its promotion), GET /sessions/{id}/rsvps (staff only: who is coming, in order, with waiting-list positions)
+│   ├── cron.py              POST /cron/tick (scheduled work for a timer: needs the X-Cron-Secret header, a wrong one gets 404; tops up every weekly class that has not ended, in every studio, adding only; safe to repeat)
 │   ├── series.py            POST /series, PATCH /series/{id} (change the rule and its future sessions), POST /series/{id}/extend, POST /series/{id}/end (stop a series from today: later empty sessions are deleted, booked ones cancelled, the past kept), DELETE /series/{id} (remove a mistaken series completely, only while nothing is recorded on any of its sessions), GET /series, GET /series/{id}/sessions (its classes that have not started, earliest first, cancelled ones included, each with a count of who said going and whether it was changed by hand; read by an owner or the coach who teaches it), GET /series/{id} (a weekly class rule: class type, coach, weekday, start time in studio time, length, capacity, first and last date; an owner creates, an owner reads all and a coach reads the ones they teach; creating one also generates its next four weeks of sessions, POST /series/{id}/extend tops them up)
 │   ├── attendance.py        POST /sessions/{id}/attendance (attended or not; check-in opens 15 min before start)
 │   ├── attendance_counts.py GET /attendance-counts?from&to (staff: per class, how many planned going, maybe and waiting, and how many came, did not show or are not marked yet; a coach sees their own classes, an owner all; one request for a whole window)
@@ -155,7 +156,7 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── export_openapi.py    writes the API's OpenAPI schema to a file (python -m app.export_openapi; used by the app's npm run gen:api)
 │   ├── text.py              rules shared by every stored free-text field (no NUL characters)
 │   ├── deletion.py          what deleting an account erases, anonymizes and keeps (the policy, in one place)
-│   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET, the mail settings SMTP_HOST, SMTP_PORT, EMAIL_FROM, which default to Mailpit, INVITE_LINK_BASE and RESET_LINK_BASE)
+│   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET, CRON_SECRET, the mail settings SMTP_HOST, SMTP_PORT, EMAIL_FROM, which default to Mailpit, INVITE_LINK_BASE and RESET_LINK_BASE)
 │   ├── db.py                async engine and the per-request session dependency
 │   ├── models.py            SQLAlchemy models: User, Tenant, Membership, Invite, ClassType, Participant, ClassSeries, ClassSession, Rsvp, ClassReport, ParticipantNote, RefreshToken
 │   ├── mailer.py            sending email: a `Mailer` interface behind a FastAPI dependency (`get_mailer`) and an SMTP implementation; a failed send raises
@@ -189,7 +190,7 @@ docker compose down    # stop it (add -v to also delete the data)
 
 ## API commands (run inside `api/`)
 ```bash
-cp .env.example .env # first time only: DATABASE_URL and JWT_SECRET (the app won't start without them)
+cp .env.example .env # first time only: DATABASE_URL, JWT_SECRET and CRON_SECRET (the app won't start without them)
 uv sync              # create .venv and install dependencies
 uv run fastapi dev   # run the server at http://localhost:8000 (API docs: /docs Swagger, /redoc, /scalar with dark mode)
 uv run pytest        # run tests (the database must be up)

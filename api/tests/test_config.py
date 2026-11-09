@@ -8,11 +8,13 @@ from app.config import Settings
 def test_settings_load_from_env(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", "postgresql+asyncpg://u:p@host/db")
     monkeypatch.setenv("JWT_SECRET", "s3cret")
+    monkeypatch.setenv("CRON_SECRET", "tick")
 
     settings = Settings(_env_file=None)
 
     assert settings.database_url == "postgresql+asyncpg://u:p@host/db"
     assert settings.jwt_secret == "s3cret"
+    assert settings.cron_secret == "tick"
 
 
 def test_settings_fail_clearly_when_database_url_missing(monkeypatch):

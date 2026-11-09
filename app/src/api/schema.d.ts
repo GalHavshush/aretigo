@@ -269,6 +269,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cron/tick": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Tick
+         * @description Scheduled work, safe to call as often as you like. Today: top up every weekly class that has
+         *     not ended to its four-week horizon, in every studio (each series knows its own studio). Add-only:
+         *     nothing is ever deleted, and a session that exists is left as it is. One commit per series, so a
+         *     failing series does not undo the others (it is skipped and the rest go on).
+         *     ponytail: no per-studio filter and no run log; add them when there is more than one job.
+         */
+        post: operations["tick_cron_tick_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/groups": {
         parameters: {
             query?: never;
@@ -2457,6 +2481,13 @@ export interface components {
             /** Slug */
             slug: string;
         };
+        /** TickOut */
+        TickOut: {
+            /** Created */
+            created: number;
+            /** Series */
+            series: number;
+        };
         /** TimelineNote */
         TimelineNote: {
             /** Author Name */
@@ -2945,6 +2976,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ClassTypeOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tick_cron_tick_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "x-cron-secret"?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TickOut"];
                 };
             };
             /** @description Validation Error */

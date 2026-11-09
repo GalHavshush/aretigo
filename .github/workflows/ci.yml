@@ -20,6 +20,7 @@ jobs:
     env:
       # Throwaway DB and a throwaway signing key that only live for this job, so no GitHub secret.
       DATABASE_URL: postgresql+asyncpg://postgres:postgres@127.0.0.1:5432/postgres
+      CRON_SECRET: ci-only-cron-secret
       JWT_SECRET: ci-only-secret-ci-only-secret-ci-only-secret
     defaults:
       run:

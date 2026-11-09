@@ -9,6 +9,9 @@ class Settings(BaseSettings):
     database_url: str
     # Signs access tokens (HS256). Anyone holding it can mint tokens, so it never lives in git.
     jwt_secret: str
+    # What the timer sends in `X-Cron-Secret` to call `POST /cron/tick` (step 67). Anyone holding it can
+    # trigger the scheduled work, so it never lives in git.
+    cron_secret: str
     # Outgoing mail. The defaults are the local Mailpit from `docker compose up -d`, so dev and CI
     # need nothing; production sets all three to its provider.
     smtp_host: str = "localhost"
