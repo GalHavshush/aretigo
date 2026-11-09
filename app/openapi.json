@@ -1046,6 +1046,43 @@
         "title": "ProfileIn",
         "type": "object"
       },
+      "PushTokenIn": {
+        "properties": {
+          "platform": {
+            "enum": [
+              "ios",
+              "android"
+            ],
+            "title": "Platform",
+            "type": "string"
+          },
+          "token": {
+            "pattern": "^Expo(nent)?PushToken\\[[^\\]\\s]{1,200}\\]$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "platform"
+        ],
+        "title": "PushTokenIn",
+        "type": "object"
+      },
+      "PushTokenRemove": {
+        "properties": {
+          "token": {
+            "pattern": "^Expo(nent)?PushToken\\[[^\\]\\s]{1,200}\\]$",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "PushTokenRemove",
+        "type": "object"
+      },
       "Queue": {
         "properties": {
           "has_earlier": {
@@ -4262,6 +4299,84 @@
         "summary": "Change Password",
         "tags": [
           "me"
+        ]
+      }
+    },
+    "/me/push-tokens": {
+      "delete": {
+        "description": "Forget a token, only if it is the caller's (someone else's is left alone). 204 whether or not\nit was there, so the app can call it on logout without handling errors.",
+        "operationId": "remove_push_token_me_push_tokens_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushTokenRemove"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Push Token",
+        "tags": [
+          "push"
+        ]
+      },
+      "put": {
+        "description": "Remember this phone's push token for the caller. The app calls it on every launch, so it is\nsafe to repeat (always 204). A token another account held moves to the caller: the person\nholding the phone is the one who just logged in, and the old account must not keep receiving\ntheir notifications. Not tied to a studio: it works for people in several.",
+        "operationId": "register_push_token_me_push_tokens_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushTokenIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Register Push Token",
+        "tags": [
+          "push"
         ]
       }
     },

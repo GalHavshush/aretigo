@@ -431,6 +431,23 @@ class RefreshToken(Base):
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class PushToken(Base):
+    """One app installation on one phone, as Expo knows it (step 68a). The token is unique, not the
+    pair (user, token): a phone that changes hands moves to the person who registered last, so the
+    old account never gets notifications meant for the new one. No `tenant_id` on purpose: a token
+    belongs to a person's phone, and a person can belong to several studios."""
+
+    __tablename__ = "push_tokens"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    token: Mapped[str] = mapped_column(unique=True)
+    platform: Mapped[str]  # ios | android
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    # Set again every time the app registers (it does so on each launch).
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
 class Invite(Base):
     """An owner's invitation for one email to join one studio in one role and group (step 81).
     Only the SHA-256 hash of the one-time token is stored; the token itself exists only in the

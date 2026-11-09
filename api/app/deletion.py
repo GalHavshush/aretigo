@@ -6,7 +6,7 @@ is a change to this file only.
 - **Anonymized in place, not deleted:** the `users` row stays with its id, so every record that
   points at it keeps working (sessions they taught, reports and notes they wrote, RSVPs), and shows
   a non-identifying author. Email, name and password are overwritten.
-- **Erased:** every token (so nobody stays logged in), their memberships, the notes written ABOUT
+- **Erased:** every token (so nobody stays logged in), their push tokens, their memberships, the notes written ABOUT
   them (coaching content about a person), and their bookings and waitlist places for classes that
   have not started (so a dead account cannot hold a seat).
 - **Kept, anonymously:** their participant rows (renamed), their past RSVPs and attendance, and the
@@ -33,6 +33,7 @@ from app.models import (
     Membership,
     Participant,
     ParticipantNote,
+    PushToken,
     Rsvp,
     Tenant,
     User,
@@ -149,6 +150,7 @@ async def delete_account(session: AsyncSession, user: User) -> None:
     await _refuse_if_last_owner(session, user.id)
     await _refuse_if_teaching(session, user.id)
     await revoke_all_families(session, user.id, now)
+    await session.execute(delete(PushToken).where(PushToken.user_id == user.id))  # no pushes to a dead account
     await leave_upcoming_classes(session, user.id, now)
 
     mine = select(Participant.id).where(Participant.user_id == user.id)
