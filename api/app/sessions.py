@@ -33,6 +33,7 @@ from app.models import (
     Rsvp,
     User,
 )
+from app.push import queue_class_notices
 from app.text import NoNul
 from app.visibility import only_what_a_member_may_see
 
@@ -406,9 +407,12 @@ async def update_session(
         if field in HAND_EDITED_FIELDS
     ):
         row.is_overridden = True  # from now on a series edit leaves this session alone
+    moved = "starts_at" in values and values["starts_at"] != row.starts_at
     for field, value in values.items():
         setattr(row, field, value)
     await session.flush()
+    if moved:  # only the start time is news; the end time, coach, capacity and preview are not
+        await queue_class_notices(session, "moved", [row.id])
     if "capacity" in changes:  # more seats (or unlimited) may let waiting people in
         mode = await session.scalar(
             select(ClassType.attendance_mode).where(ClassType.id == row.class_type_id)
@@ -429,9 +433,12 @@ async def cancel_session(
     The session stays (reports and notes point at it) with `status: cancelled`.
     """
     row = await own_session(session_id, ctx, session)
+    was_cancelled = row.status == "cancelled"
     await session.execute(
         update(ClassSession).where(ClassSession.id == session_id).values(status="cancelled")
     )
+    if not was_cancelled:  # repeating the cancel tells nobody twice
+        await queue_class_notices(session, "cancelled", [session_id])
     await session.refresh(row)  # the UPDATE bypassed the loaded object
     cancelled = SessionOut.model_validate(row)
     await session.commit()
