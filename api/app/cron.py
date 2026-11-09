@@ -11,6 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import ClassSeries
+from app.push import PushSenderDep, send_pending
 from app.series import generate_sessions
 
 router = APIRouter(prefix="/cron", tags=["cron"])
@@ -32,15 +33,22 @@ def require_cron_secret(
 class TickOut(BaseModel):
     series: int  # how many weekly classes were looked at
     created: int  # how many sessions were added in all
+    pushes_sent: int  # how many queued notifications reached a phone
 
 
 @router.post("/tick", dependencies=[Depends(require_cron_secret)])
-async def tick(session: Annotated[AsyncSession, Depends(get_session)]) -> TickOut:
-    """Scheduled work, safe to call as often as you like. Today: top up every weekly class that has
-    not ended to its four-week horizon, in every studio (each series knows its own studio). Add-only:
-    nothing is ever deleted, and a session that exists is left as it is. One commit per series, so a
-    failing series does not undo the others (it is skipped and the rest go on).
-    ponytail: no per-studio filter and no run log; add them when there is more than one job."""
+async def tick(
+    session: Annotated[AsyncSession, Depends(get_session)], sender: PushSenderDep
+) -> TickOut:
+    """Scheduled work, safe to call as often as you like. Two jobs, in this order:
+
+    1. Top up every weekly class that has not ended to its four-week horizon, in every studio (each
+       series knows its own studio). Add-only: nothing is ever deleted, and a session that exists
+       is left as it is. One commit per series, so a failing series does not undo the others (it is
+       skipped and the rest go on).
+    2. Send the push notifications waiting in the outbox (`push.py`; step 68b).
+
+    ponytail: no per-studio filter and no run log; add them when there are more jobs."""
     today = datetime.now(UTC).date()
     ids = (
         await session.scalars(
@@ -61,4 +69,5 @@ async def tick(session: Annotated[AsyncSession, Depends(get_session)]) -> TickOu
             await session.commit()
         except SQLAlchemyError:  # one bad series must not stop the rest
             await session.rollback()
-    return TickOut(series=len(ids), created=created)
+    pushes_sent = await send_pending(session, sender)
+    return TickOut(series=len(ids), created=created, pushes_sent=pushes_sent)

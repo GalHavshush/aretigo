@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+import httpx
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -18,6 +19,7 @@ from app.db import get_engine, get_session
 from app.mailer import Email, get_mailer
 from app.main import app
 from app.models import Group, Membership, Participant, Tenant, User
+from app.push import PushMessage, get_push_sender
 from app.security import create_access_token
 from app.seed import seed
 
@@ -109,6 +111,31 @@ def mailer():
     app.dependency_overrides[get_mailer] = lambda: recorder
     yield recorder
     app.dependency_overrides.pop(get_mailer, None)
+
+
+class FakePushSender:
+    """Stands in for Expo: keeps what would have been sent. `answers` says what Expo replies for each
+    token (None = accepted, or an error code); `fail` makes the whole request fail."""
+
+    def __init__(self) -> None:
+        self.sent: list[PushMessage] = []
+        self.answers: dict[str, str | None] = {}
+        self.fail = False
+
+    async def send(self, messages: list[PushMessage]) -> list[str | None]:
+        if self.fail:
+            raise httpx.ConnectError("Expo is down")
+        self.sent.extend(messages)
+        return [self.answers.get(m.to) for m in messages]
+
+
+@pytest.fixture
+def push_sender():
+    """Swap the app's real Expo sender for a recording one (same idea as `mailer`)."""
+    fake = FakePushSender()
+    app.dependency_overrides[get_push_sender] = lambda: fake
+    yield fake
+    app.dependency_overrides.pop(get_push_sender, None)
 
 
 # --- real commits, for the few tests that need them (rollback, concurrency) ---

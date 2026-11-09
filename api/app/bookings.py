@@ -19,6 +19,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.db import get_session
 from app.deps import TenantContext, TenantCtx, require_role, studio_has_module
 from app.models import ClassSession, ClassType, Participant, Rsvp
+from app.push import queue_waitlist_promotions
 from app.visibility import only_what_a_member_may_see
 
 router = APIRouter(prefix="/sessions", tags=["bookings"])
@@ -47,7 +48,8 @@ async def promote_waitlist(
 ) -> None:
     """Move the earliest waitlisted people to `going` until the seats are full again (everyone if
     the session is unlimited). Called whenever a seat may have freed up; the single place where a
-    promotion happens, so step 46 can notify the promoted people from here, after the commit.
+    promotion happens, so it is also where the promoted people are queued for a push (step 68b),
+    in the same transaction as the promotion.
     ponytail: ties on waitlisted_at are broken by participant id, which is stable but arbitrary."""
     waiting = (
         select(Rsvp.participant_id)
@@ -66,6 +68,7 @@ async def promote_waitlist(
             .where(Rsvp.session_id == session_id, Rsvp.participant_id.in_(promoted))
             .values(status="going", waitlisted_at=None)
         )
+        await queue_waitlist_promotions(session, session_id, promoted)
 
 
 class RsvpEntry(BaseModel):

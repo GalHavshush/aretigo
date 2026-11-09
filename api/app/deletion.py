@@ -33,6 +33,7 @@ from app.models import (
     Membership,
     Participant,
     ParticipantNote,
+    PushOutbox,
     PushToken,
     Rsvp,
     Tenant,
@@ -151,6 +152,7 @@ async def delete_account(session: AsyncSession, user: User) -> None:
     await _refuse_if_teaching(session, user.id)
     await revoke_all_families(session, user.id, now)
     await session.execute(delete(PushToken).where(PushToken.user_id == user.id))  # no pushes to a dead account
+    await session.execute(delete(PushOutbox).where(PushOutbox.user_id == user.id))
     await leave_upcoming_classes(session, user.id, now)
 
     mine = select(Participant.id).where(Participant.user_id == user.id)

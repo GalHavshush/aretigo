@@ -2667,6 +2667,10 @@
             "title": "Created",
             "type": "integer"
           },
+          "pushes_sent": {
+            "title": "Pushes Sent",
+            "type": "integer"
+          },
           "series": {
             "title": "Series",
             "type": "integer"
@@ -2674,7 +2678,8 @@
         },
         "required": [
           "series",
-          "created"
+          "created",
+          "pushes_sent"
         ],
         "title": "TickOut",
         "type": "object"
@@ -3571,7 +3576,7 @@
     },
     "/cron/tick": {
       "post": {
-        "description": "Scheduled work, safe to call as often as you like. Today: top up every weekly class that has\nnot ended to its four-week horizon, in every studio (each series knows its own studio). Add-only:\nnothing is ever deleted, and a session that exists is left as it is. One commit per series, so a\nfailing series does not undo the others (it is skipped and the rest go on).\nponytail: no per-studio filter and no run log; add them when there is more than one job.",
+        "description": "Scheduled work, safe to call as often as you like. Two jobs, in this order:\n\n1. Top up every weekly class that has not ended to its four-week horizon, in every studio (each\n   series knows its own studio). Add-only: nothing is ever deleted, and a session that exists\n   is left as it is. One commit per series, so a failing series does not undo the others (it is\n   skipped and the rest go on).\n2. Send the push notifications waiting in the outbox (`push.py`; step 68b).\n\nponytail: no per-studio filter and no run log; add them when there are more jobs.",
         "operationId": "tick_cron_tick_post",
         "parameters": [
           {

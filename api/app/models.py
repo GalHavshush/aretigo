@@ -448,6 +448,31 @@ class PushToken(Base):
     last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 
+class PushOutbox(Base):
+    """A push notification waiting to go out (step 68b). Written in the same transaction as the
+    change that causes it, so the two commit or roll back together; `POST /cron/tick` sends it later
+    through Expo. `sent_at` is set once it is handled (sent, or given up because the person has no
+    phone to reach); a failed send adds to `attempts` and stops at `MAX_ATTEMPTS`. No `tenant_id`,
+    like `push_tokens`: the notification is for a person, wherever they are."""
+
+    __tablename__ = "push_outbox"
+    # The tick only ever looks at unsent rows, so index only those.
+    __table_args__ = (
+        Index("ix_push_outbox_unsent", "created_at", postgresql_where=text("sent_at IS NULL")),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), index=True)
+    title: Mapped[str]
+    body: Mapped[str]
+    # What the app needs to open the right screen, e.g. {"type": "waitlist_promoted", "session_id": ...}.
+    data: Mapped[dict] = mapped_column(JSONB, server_default=text("'{}'::jsonb"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    attempts: Mapped[int] = mapped_column(server_default="0")
+    last_error: Mapped[str | None]
+
+
 class Invite(Base):
     """An owner's invitation for one email to join one studio in one role and group (step 81).
     Only the SHA-256 hash of the one-time token is stored; the token itself exists only in the
