@@ -196,7 +196,44 @@ def wait_for_lock_wait():
     needed more than 5 seconds for the request to even reach the lock.
 
     Pass the request's task as `request` and the wait stops the moment that request has finished
-    without ever blocking, saying how it ended, instead of polling for the whole timeout."""
+    without ever blocking, saying how it ended, instead of polling for the whole timeout.
+
+    When the timeout runs out, the failure says why: what every connection to the database was doing
+    and where the request is stuck (its stack down to the await it is suspended on). A request that
+    never reached a lock was stuck before the database, and this shows where."""
+
+    def await_chain(task: asyncio.Task) -> str:
+        """Where the task is suspended: each coroutine it is awaiting, outermost first, down to the
+        future it is really waiting on. (`Task.print_stack` shows only the outermost one.)"""
+        lines, awaited = [], task.get_coro()
+        while awaited is not None:
+            frame = getattr(awaited, "cr_frame", None) or getattr(awaited, "gi_frame", None)
+            if frame is None:  # a future or other awaitable: the end of the chain
+                lines.append(f"  waiting on {awaited!r}")
+                break
+            lines.append(f"  {frame.f_code.co_filename}:{frame.f_lineno} in {frame.f_code.co_name}")
+            awaited = getattr(awaited, "cr_await", None) or getattr(awaited, "gi_yieldfrom", None)
+        return "\n".join(lines) or "  (the task is done)"
+
+    async def explain(conn, request: asyncio.Task | None) -> str:
+        rows = await conn.execute(
+            text(
+                "SELECT pid, state, wait_event_type, wait_event, now() - xact_start AS in_transaction,"
+                " left(query, 100) AS query FROM pg_stat_activity"
+                " WHERE datname = current_database() AND pid <> pg_backend_pid() ORDER BY pid"
+            )
+        )
+        lines = [
+            f"  pid={r.pid} state={r.state} wait={r.wait_event_type}/{r.wait_event}"
+            f" in_transaction={r.in_transaction} query={r.query!r}"
+            for r in rows
+        ]
+        return (
+            "database connections:\n"
+            + ("\n".join(lines) or "  (none)")
+            + f"\nrequest: {request!r}\n"
+            + (await_chain(request) if request is not None else "  (the task was not given)")
+        )
 
     async def wait(engine, timeout: float = 20.0, request: asyncio.Task | None = None) -> None:
         deadline = asyncio.get_running_loop().time() + timeout
@@ -213,7 +250,9 @@ def wait_for_lock_wait():
                         f"the request finished without waiting on a lock: {outcome!r}"
                     )
                 await asyncio.sleep(0.02)
-        raise AssertionError("nothing ever started waiting on a lock")
+            raise AssertionError(
+                f"nothing ever started waiting on a lock\n{await explain(conn, request)}"
+            )
 
     return wait
 
