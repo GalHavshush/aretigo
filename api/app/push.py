@@ -8,17 +8,18 @@ marked sent, the next tick sends it again. A missed notification is worse than a
 
 import uuid
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal, Protocol
 from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import Depends
-from sqlalchemy import delete, select
+from sqlalchemy import delete, exists, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
 from app.models import (
+    ClassReport,
     ClassSession,
     ClassType,
     Participant,
@@ -31,6 +32,11 @@ from app.models import (
 )
 
 MAX_ATTEMPTS = 5
+
+# A class report is due this long after the class ends, and is only chased for this long: without an
+# upper bound the first run would remind about every old class.
+REMIND_AFTER = timedelta(hours=1)
+REMIND_WITHIN = timedelta(hours=48)
 BATCH = 100  # Expo accepts at most 100 messages per request
 
 # What Expo says about a token that no phone answers to any more: the app was uninstalled.
@@ -52,6 +58,10 @@ TEXTS = {
             "title": "Class times changed",
             "body": "{n} of your classes changed time.",
         },
+        "report_due": {
+            "title": "Class report due",
+            "body": "You haven't written the report for {name} on {when} yet.",
+        },
     },
     "he": {
         "promoted": {"title": "יש לך מקום!", "body": "התפנה מקום בשיעור {name} ב-{when}."},
@@ -61,6 +71,10 @@ TEXTS = {
         "moved_many": {
             "title": "שעות השיעורים השתנו",
             "body": "{n} מהשיעורים שלך שינו שעה.",
+        },
+        "report_due": {
+            "title": "דוח שיעור חסר",
+            "body": "עוד לא כתבת דוח על השיעור {name} מ-{when}.",
         },
     },
 }
@@ -201,6 +215,66 @@ async def queue_class_notices(
             body = text["body"].format(n=len(sids))
             data = {"type": f"class_{kind}", "session_ids": sorted(str(i) for i in sids)}
         session.add(PushOutbox(user_id=user_id, title=text["title"], body=body, data=data))
+
+
+async def queue_report_reminders(session: AsyncSession) -> int:
+    """Remind the coach of each class that ended a while ago and still has no report; returns how
+    many reminders were queued (step 68d). A class is due when it is scheduled, ended between
+    `REMIND_AFTER` and `REMIND_WITHIN` ago, has no report, was never reminded, and had someone going
+    or attended (an empty class has nothing to report). The pick and the mark `report_reminded_at`
+    are one UPDATE, so a class is reminded once even if two ticks run at the same time (`SKIP LOCKED`
+    leaves a class that a booking holds for the next tick). Commits nothing."""
+    now = datetime.now(UTC)
+    due = (
+        select(ClassSession.id)
+        .where(
+            ClassSession.status == "scheduled",
+            ClassSession.report_reminded_at.is_(None),
+            ClassSession.ends_at <= now - REMIND_AFTER,
+            ClassSession.ends_at > now - REMIND_WITHIN,
+            ~exists().where(ClassReport.session_id == ClassSession.id),
+            exists().where(
+                Rsvp.session_id == ClassSession.id,
+                or_(Rsvp.status == "going", Rsvp.attended.is_(True)),
+            ),
+        )
+        .with_for_update(skip_locked=True)
+    )
+    claimed = list(
+        await session.scalars(
+            update(ClassSession)
+            .where(ClassSession.id.in_(due))
+            .values(report_reminded_at=now)
+            .returning(ClassSession.id)
+        )
+    )
+    if not claimed:
+        return 0
+    for row in await session.execute(
+        select(
+            ClassSession.id,
+            ClassSession.coach_id,
+            ClassSession.starts_at,
+            ClassType.name,
+            Tenant.timezone,
+            User.locale,
+        )
+        .select_from(ClassSession)
+        .join(ClassType, ClassType.id == ClassSession.class_type_id)
+        .join(Tenant, Tenant.id == ClassSession.tenant_id)
+        .join(User, User.id == ClassSession.coach_id)
+        .where(ClassSession.id.in_(claimed))
+    ):
+        text = TEXTS.get(row.locale, TEXTS["en"])["report_due"]
+        session.add(
+            PushOutbox(
+                user_id=row.coach_id,
+                title=text["title"],
+                body=text["body"].format(name=row.name, when=_when(row.starts_at, row.timezone)),
+                data={"type": "report_due", "session_id": str(row.id)},
+            )
+        )
+    return len(claimed)
 
 
 async def send_pending(session: AsyncSession, sender: PushSender) -> int:
