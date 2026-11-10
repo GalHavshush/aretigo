@@ -279,6 +279,9 @@ class ClassSession(Base):
     # slot is not filled again. The series edit moves the slots along with the rule. NULL = not
     # from a series.
     series_slot: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When the coach was reminded to write this class's report (step 68d); NULL = not yet. Set by the
+    # tick in the same statement that picks the class, so it is reminded at most once.
+    report_reminded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     __table_args__ = (
         CheckConstraint("status IN ('scheduled', 'cancelled')", name="ck_class_sessions_status"),
         CheckConstraint("capacity >= 1", name="ck_class_sessions_capacity_positive"),

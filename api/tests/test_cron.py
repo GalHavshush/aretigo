@@ -50,7 +50,7 @@ async def test_a_tick_tops_up_the_series_of_every_studio(client, two_tenants, db
 
     response = await tick(client)
 
-    assert (response.status_code, response.json()) == (200, {"series": 2, "created": 8, "pushes_sent": 0})
+    assert (response.status_code, response.json()) == (200, {"series": 2, "created": 8, "reminders_queued": 0, "pushes_sent": 0})
     assert len(await sessions_of(db_session, a_id)) == len(await sessions_of(db_session, b_id)) == 4
 
 
