@@ -16,6 +16,7 @@ import { leaveOutcome, type LeaveOutcome } from "./leave-studio";
 import { profileOutcome, type ProfileOutcome } from "./profile";
 import { studioOutcome, type StudioChange, type StudioOutcome } from "@/studio/details";
 import { clearTenantId, loadTenantId, saveTenantId } from "./tenant-id";
+import { forgetThisPhone, unregisterThisPhone } from "@/push/device";
 import { clearTokens, loadTokens, saveTokens } from "./tokens";
 
 type Me = components["schemas"]["MeResponse"];
@@ -212,6 +213,9 @@ export function SessionProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     const tokens = await loadTokens().catch(() => null);
+    // Still signed in here, so the server accepts the call: stop pushes to this phone. It waits a
+    // couple of seconds at most, so signing out with no network is not held up.
+    await unregisterThisPhone();
     // Sign out locally first: it must work with no network, and the screen should not wait.
     setAccessToken(null);
     setTenantId(null);
@@ -299,6 +303,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     }
     // The server has erased the account and revoked every login of it, so there is nothing to
     // tell it again: only this device is left to clear, as in sign-out.
+    await forgetThisPhone();
     setAccessToken(null);
     setTenantId(null);
     await Promise.all([clearTokens().catch(() => {}), clearTenantId().catch(() => {})]);

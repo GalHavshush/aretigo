@@ -13,6 +13,7 @@ import { useEffect } from "react";
 
 import { CHOOSER, needsChooser } from "@/auth/entry";
 import { SessionProvider, useSession } from "@/auth/session";
+import { PushPrompt } from "@/push/push-prompt";
 import { LanguageProvider, useLanguage } from "@/i18n/use-language";
 import { WeekStartProvider, useWeekStart } from "@/schedule/use-week-start";
 import { PreferenceProvider, usePreference } from "@/theme/use-preference";
@@ -105,6 +106,7 @@ export default function RootLayout() {
         <WeekStartProvider>
           <SessionProvider>
             <Navigator />
+            <PushPrompt />
           </SessionProvider>
         </WeekStartProvider>
       </LanguageProvider>
