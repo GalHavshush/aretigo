@@ -5,6 +5,7 @@ import { PushExplainerSheet } from "@/components/push-explainer-sheet";
 
 import { askPermission, getPermission, loadExplainerAnswered, registerThisPhone, saveExplainerAnswered } from "./device";
 import { nextPushAction } from "./logic";
+import { useNotificationTap } from "./use-notification-tap";
 
 // Mounted once, at the root. Once the person is signed in and inside a studio (so the sheet does not
 // sit over the studio chooser): register the phone if notifications are already allowed, or explain
@@ -13,6 +14,7 @@ export function PushPrompt() {
   const { status, studio } = useSession();
   const inStudio = status === "signedIn" && studio !== null;
   const [explaining, setExplaining] = useState(false);
+  useNotificationTap();
 
   useEffect(() => {
     if (!inStudio) {
