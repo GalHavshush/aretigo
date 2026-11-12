@@ -20,6 +20,7 @@ import { Text } from "@/components/text";
 import { needsRestart } from "@/i18n/language";
 import { LANGUAGES, type Language } from "@/i18n/translate";
 import { useLanguage } from "@/i18n/use-language";
+import { usePushSwitch } from "@/push/use-push-switch";
 import { useGroups } from "@/schedule/use-groups";
 import { useSeries } from "@/schedule/use-series";
 import { useWeekStart } from "@/schedule/use-week-start";
@@ -40,6 +41,7 @@ export default function Settings() {
   const { t, language, setLanguage } = useLanguage();
   const { colors } = useTheme();
   const { mondayStart, setMondayStart } = useWeekStart();
+  const push = usePushSwitch();
   const [deleting, setDeleting] = useState(false);
   const [picking, setPicking] = useState(false);
 
@@ -119,6 +121,20 @@ export default function Settings() {
             value={LANGUAGES.find((l) => l.value === language)?.name}
             onPress={() => setPicking(true)}
           />
+          {push.loaded && (
+            <ListRow
+              label={t("push.settings")}
+              note={push.denied ? t("push.deniedNote") : undefined}
+              right={
+                <Switch
+                  accessibilityLabel={t("push.settings")}
+                  value={push.on}
+                  onValueChange={(v) => void push.toggle(v)}
+                  trackColor={{ false: colors.border, true: colors.primary }}
+                />
+              }
+            />
+          )}
           <ListRow
             label={t("settings.mondayStart")}
             right={

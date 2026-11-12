@@ -26,10 +26,15 @@ Notifications.setNotificationHandler({
 // forgotten at sign-out.
 const TOKEN_KEY = "push.token";
 const ANSWERED_KEY = "push.explainerAnswered";
+const ENABLED_KEY = "push.enabled"; // the Settings switch; absent means on
 
 export const loadExplainerAnswered = async (): Promise<boolean> =>
   (await SecureStore.getItemAsync(ANSWERED_KEY)) === "1";
 export const saveExplainerAnswered = (): Promise<void> => SecureStore.setItemAsync(ANSWERED_KEY, "1");
+
+// The Settings switch. On unless the person turned it off.
+export const loadPushEnabled = async (): Promise<boolean> => (await SecureStore.getItemAsync(ENABLED_KEY)) !== "0";
+export const savePushEnabled = (on: boolean): Promise<void> => SecureStore.setItemAsync(ENABLED_KEY, on ? "1" : "0");
 
 export async function getPermission(): Promise<Permission> {
   const { status } = await Notifications.getPermissionsAsync();

@@ -3,7 +3,14 @@ import { useCallback, useEffect, useState } from "react";
 import { useSession } from "@/auth/session";
 import { PushExplainerSheet } from "@/components/push-explainer-sheet";
 
-import { askPermission, getPermission, loadExplainerAnswered, registerThisPhone, saveExplainerAnswered } from "./device";
+import {
+  askPermission,
+  getPermission,
+  loadExplainerAnswered,
+  loadPushEnabled,
+  registerThisPhone,
+  saveExplainerAnswered,
+} from "./device";
 import { nextPushAction } from "./logic";
 import { useNotificationTap } from "./use-notification-tap";
 
@@ -23,7 +30,11 @@ export function PushPrompt() {
     }
     let cancelled = false;
     (async () => {
-      const action = nextPushAction({ permission: await getPermission(), explainerAnswered: await loadExplainerAnswered() });
+      const action = nextPushAction({
+        permission: await getPermission(),
+        explainerAnswered: await loadExplainerAnswered(),
+        enabled: await loadPushEnabled(),
+      });
       if (cancelled) return;
       if (action === "register") void registerThisPhone();
       else if (action === "explain") setExplaining(true);
