@@ -9,6 +9,9 @@ import { Platform } from "react-native";
 
 import { api } from "@/api/client";
 
+import type { Translator } from "@/i18n/translate";
+
+import { RSVP_BUTTONS, RSVP_CATEGORY } from "./answers";
 import type { Permission } from "./logic";
 import { registerPushToken, unregisterPushToken, type RegisterDeps } from "./register";
 
@@ -89,3 +92,12 @@ export function unregisterThisPhone(timeoutMs = 2000): Promise<void> {
 
 // For account deletion: the server has already erased the tokens, only the memory here is left.
 export const forgetThisPhone = (): Promise<void> => SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+
+// The buttons under an "Are you coming?" notification, in the app's language. Defined by the app
+// because the server only names the category; set again when the language changes. A press opens the
+// app (so the answer can be sent with the person's login) and `use-notification-tap.ts` sends it.
+export const defineRsvpButtons = (t: Translator): Promise<unknown> =>
+  Notifications.setNotificationCategoryAsync(
+    RSVP_CATEGORY,
+    RSVP_BUTTONS.map((b) => ({ identifier: b.id, buttonTitle: t(b.labelKey), options: { opensAppToForeground: true } })),
+  );
