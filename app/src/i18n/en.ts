@@ -127,6 +127,8 @@ export const en = {
   "push.body": "Get a notification when a seat opens up, a class changes or is cancelled, or a report is due.",
   "push.turnOn": "Turn on notifications",
   "push.notNow": "Not now",
+  "push.settings": "Notifications",
+  "push.deniedNote": "Turned off in your phone's settings. Flip the switch to open them.",
   "help.about": "About {name}",
   "studio.bookingInUse": "Booking is still in use: change booking classes to RSVP, or end them, first.",
   "studio.forbidden": "Only an owner can change the studio.",

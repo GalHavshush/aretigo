@@ -10,7 +10,8 @@ export type PushAction =
   | "explain" // never asked and not yet explained: show our own sheet first
   | "none";
 
-export function nextPushAction(input: { permission: Permission; explainerAnswered: boolean }): PushAction {
+export function nextPushAction(input: { permission: Permission; explainerAnswered: boolean; enabled: boolean }): PushAction {
+  if (!input.enabled) return "none"; // the person turned notifications off in Settings
   if (input.permission === "granted") return "register";
   if (input.permission === "denied") return "none";
   return input.explainerAnswered ? "none" : "explain";
