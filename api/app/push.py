@@ -14,7 +14,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 from fastapi import Depends
-from sqlalchemy import delete, exists, or_, select, update
+from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import get_settings
@@ -22,6 +22,8 @@ from app.models import (
     ClassReport,
     ClassSession,
     ClassType,
+    ClassTypeGroup,
+    Membership,
     Participant,
     PushOutbox,
     PushToken,
@@ -37,6 +39,8 @@ MAX_ATTEMPTS = 5
 # upper bound the first run would remind about every old class.
 REMIND_AFTER = timedelta(hours=1)
 REMIND_WITHIN = timedelta(hours=48)
+# Members are asked "Are you coming?" once the class is this close (step 70d).
+ASK_BEFORE = timedelta(hours=3)
 BATCH = 100  # Expo accepts at most 100 messages per request
 
 # What Expo says about a token that no phone answers to any more: the app was uninstalled.
@@ -62,6 +66,7 @@ TEXTS = {
             "title": "Class report due",
             "body": "You haven't written the report for {name} on {when} yet.",
         },
+        "class_reminder": {"title": "Are you coming?", "body": "{name} at {when}."},
     },
     "he": {
         "promoted": {"title": "יש לך מקום!", "body": "התפנה מקום בשיעור {name} ב-{when}."},
@@ -76,6 +81,7 @@ TEXTS = {
             "title": "דוח שיעור חסר",
             "body": "עוד לא כתבת דוח על השיעור {name} מ-{when}.",
         },
+        "class_reminder": {"title": "באים?", "body": "{name} ב-{when}."},
     },
 }
 
@@ -95,6 +101,18 @@ class PushSender(Protocol):
         ...
 
 
+# Notifications that carry answer buttons in the app: the category is derived from the type (70e
+# registers it on the phone), so the outbox needs no extra column.
+CATEGORIES = {"class_reminder": "rsvp"}
+
+
+def _expo_message(m: "PushMessage") -> dict:
+    out = {"to": m.to, "title": m.title, "body": m.body, "data": m.data}
+    if category := CATEGORIES.get(m.data.get("type")):
+        out["categoryId"] = category
+    return out
+
+
 class ExpoSender:
     def __init__(self, url: str, access_token: str | None) -> None:
         self.url = url
@@ -107,10 +125,7 @@ class ExpoSender:
                 batch = messages[i : i + BATCH]
                 response = await client.post(
                     self.url,
-                    json=[
-                        {"to": m.to, "title": m.title, "body": m.body, "data": m.data}
-                        for m in batch
-                    ],
+                    json=[_expo_message(m) for m in batch],
                 )
                 response.raise_for_status()
                 tickets = response.json()["data"]
@@ -272,6 +287,104 @@ async def queue_report_reminders(session: AsyncSession) -> int:
                 title=text["title"],
                 body=text["body"].format(name=row.name, when=_when(row.starts_at, row.timezone)),
                 data={"type": "report_due", "session_id": str(row.id)},
+            )
+        )
+    return len(claimed)
+
+
+async def queue_rsvp_reminders(session: AsyncSession) -> int:
+    """Ask the people who have not answered "Are you coming?" about each class starting within
+    `ASK_BEFORE`; returns how many classes were asked (step 70d). A class is due when it is scheduled,
+    has not started, was never asked, and is not a booking class that is already full. The pick and
+    the mark `rsvp_reminded_at` are one UPDATE, so a class is asked once even if two ticks overlap
+    (`SKIP LOCKED` leaves a class a booking holds for the next tick). Each person with an account
+    who may see the class (staff see all; a member needs no groups or their own group) and has no
+    RSVP or a "maybe" gets one row, except the class's own coach. Commits nothing."""
+    now = datetime.now(UTC)
+    seats_taken = (
+        select(func.count())
+        .select_from(Rsvp)
+        .where(Rsvp.session_id == ClassSession.id, Rsvp.status == "going")
+        .correlate(ClassSession)
+        .scalar_subquery()
+    )
+    due = (
+        select(ClassSession.id)
+        .join(ClassType, ClassType.id == ClassSession.class_type_id)
+        .where(
+            ClassSession.status == "scheduled",
+            ClassSession.rsvp_reminded_at.is_(None),
+            ClassSession.starts_at > now,
+            ClassSession.starts_at <= now + ASK_BEFORE,
+            or_(
+                ClassType.attendance_mode != "booking",
+                ClassSession.capacity.is_(None),
+                seats_taken < ClassSession.capacity,
+            ),
+        )
+        .with_for_update(of=ClassSession, skip_locked=True)
+    )
+    claimed = list(
+        await session.scalars(
+            update(ClassSession)
+            .where(ClassSession.id.in_(due))
+            .values(rsvp_reminded_at=now)
+            .returning(ClassSession.id)
+        )
+    )
+    if not claimed:
+        return 0
+    for row in await session.execute(
+        select(
+            ClassSession.id,
+            ClassSession.starts_at,
+            ClassType.name,
+            Tenant.timezone,
+            Participant.user_id,
+            User.locale,
+        )
+        .select_from(ClassSession)
+        .join(ClassType, ClassType.id == ClassSession.class_type_id)
+        .join(Tenant, Tenant.id == ClassSession.tenant_id)
+        .join(Participant, Participant.tenant_id == ClassSession.tenant_id)
+        .join(
+            Membership,
+            (Membership.tenant_id == Participant.tenant_id)
+            & (Membership.user_id == Participant.user_id),
+        )
+        .join(User, User.id == Participant.user_id)
+        .outerjoin(
+            Rsvp,
+            (Rsvp.session_id == ClassSession.id) & (Rsvp.participant_id == Participant.id),
+        )
+        .where(
+            ClassSession.id.in_(claimed),
+            Participant.removed_at.is_(None),
+            Participant.user_id != ClassSession.coach_id,  # nobody is asked about their own class
+            or_(Rsvp.participant_id.is_(None), Rsvp.status == "maybe"),
+            or_(
+                Membership.role != "member",  # staff see every class
+                ~select(ClassTypeGroup.group_id)
+                .where(ClassTypeGroup.class_type_id == ClassSession.class_type_id)
+                .correlate(ClassSession)
+                .exists(),
+                select(ClassTypeGroup.group_id)
+                .where(
+                    ClassTypeGroup.class_type_id == ClassSession.class_type_id,
+                    ClassTypeGroup.group_id == Participant.group_id,
+                )
+                .correlate(ClassSession, Participant)
+                .exists(),
+            ),
+        )
+    ):
+        text = TEXTS.get(row.locale, TEXTS["en"])["class_reminder"]
+        session.add(
+            PushOutbox(
+                user_id=row.user_id,
+                title=text["title"],
+                body=text["body"].format(name=row.name, when=_when(row.starts_at, row.timezone)),
+                data={"type": "class_reminder", "session_id": str(row.id)},
             )
         )
     return len(claimed)

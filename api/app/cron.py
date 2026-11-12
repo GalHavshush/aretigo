@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.config import Settings, get_settings
 from app.db import get_session
 from app.models import ClassSeries
-from app.push import PushSenderDep, queue_report_reminders, send_pending
+from app.push import PushSenderDep, queue_report_reminders, queue_rsvp_reminders, send_pending
 from app.series import generate_sessions
 
 router = APIRouter(prefix="/cron", tags=["cron"])
@@ -34,6 +34,7 @@ class TickOut(BaseModel):
     series: int  # how many weekly classes were looked at
     created: int  # how many sessions were added in all
     reminders_queued: int  # how many coaches were reminded to write a class report
+    rsvp_reminders_queued: int  # how many classes members were asked "Are you coming?" about
     pushes_sent: int  # how many queued notifications reached a phone
 
 
@@ -41,14 +42,16 @@ class TickOut(BaseModel):
 async def tick(
     session: Annotated[AsyncSession, Depends(get_session)], sender: PushSenderDep
 ) -> TickOut:
-    """Scheduled work, safe to call as often as you like. Three jobs, in this order:
+    """Scheduled work, safe to call as often as you like. Four jobs, in this order:
 
     1. Top up every weekly class that has not ended to its four-week horizon, in every studio (each
        series knows its own studio). Add-only: nothing is ever deleted, and a session that exists
        is left as it is. One commit per series, so a failing series does not undo the others (it is
        skipped and the rest go on).
     2. Remind the coach of each class that ended without a report (`queue_report_reminders`; 68d).
-    3. Send the push notifications waiting in the outbox (`push.py`; step 68b), those just queued
+    3. Ask members "Are you coming?" about classes starting within three hours
+       (`queue_rsvp_reminders`; 70d).
+    4. Send the push notifications waiting in the outbox (`push.py`; step 68b), those just queued
        included.
 
     ponytail: no per-studio filter and no run log; add them when there are more jobs."""
@@ -73,11 +76,13 @@ async def tick(
         except SQLAlchemyError:  # one bad series must not stop the rest
             await session.rollback()
     reminders_queued = await queue_report_reminders(session)
+    rsvp_reminders_queued = await queue_rsvp_reminders(session)
     await session.commit()
     pushes_sent = await send_pending(session, sender)
     return TickOut(
         series=len(ids),
         created=created,
         reminders_queued=reminders_queued,
+        rsvp_reminders_queued=rsvp_reminders_queued,
         pushes_sent=pushes_sent,
     )
