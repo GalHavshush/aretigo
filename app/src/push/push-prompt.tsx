@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from "react";
 
 import { useSession } from "@/auth/session";
+import { useLanguage } from "@/i18n/use-language";
 import { PushExplainerSheet } from "@/components/push-explainer-sheet";
 
 import {
   askPermission,
+  defineRsvpButtons,
   getPermission,
   loadExplainerAnswered,
   loadPushEnabled,
@@ -22,6 +24,11 @@ export function PushPrompt() {
   const inStudio = status === "signedIn" && studio !== null;
   const [explaining, setExplaining] = useState(false);
   useNotificationTap();
+
+  const { t, loaded } = useLanguage();
+  useEffect(() => {
+    if (loaded) defineRsvpButtons(t).catch(() => {});
+  }, [t, loaded]);
 
   useEffect(() => {
     if (!inStudio) {
