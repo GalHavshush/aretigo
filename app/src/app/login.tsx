@@ -18,7 +18,7 @@ const MESSAGES: Record<Exclude<SignInResult, "ok">, Key> = {
   error: "common.wentWrong",
 };
 
-// The orange block shrinks when the keyboard opens, so the big logo is dropped to keep the title in view.
+// The orange block shrinks when the keyboard opens: the big logo and the slogan go and the title gets smaller, so it still fits.
 function useKeyboardOpen() {
   const [open, setOpen] = useState(false);
   useEffect(() => {
@@ -64,20 +64,22 @@ export default function Login() {
       {/* Lifts the sheet above the keyboard; the orange block shrinks to make room. */}
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
       >
         <Hero logoSize={keyboardOpen ? undefined : 440}>
-          <Text variant="display" color="onAccent">
-            {t("login.title")}
+          <Text variant={keyboardOpen ? "heading" : "display"} color="onAccent">
+            {keyboardOpen ? t("login.title").replace("\n", " ") : t("login.title")}
           </Text>
           {/* the brand line sits on the left in every language, clear of the figure's raised arm */}
-          <View style={{ direction: "ltr", alignSelf: "stretch", marginTop: -titleExtra }}>
-            <Text variant="eyebrow" color="onAccent">
-              {t("brand.slogan")}
-            </Text>
-          </View>
+          {!keyboardOpen && (
+            <View style={{ direction: "ltr", alignSelf: "stretch", marginTop: -titleExtra }}>
+              <Text variant="eyebrow" color="onAccent">
+                {t("brand.slogan")}
+              </Text>
+            </View>
+          )}
         </Hero>
-        <Sheet>
+        <Sheet keyboardOpen={keyboardOpen}>
           <TextField
             label={t("login.email")}
             value={email}
