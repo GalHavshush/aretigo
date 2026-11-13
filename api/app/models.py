@@ -587,3 +587,18 @@ class EmailChange(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class LoginAttempt(Base):
+    """One failed login (step 80a): who tried (email) and from where (ip). Login counts the recent
+    rows of an (email, ip) pair to decide whether that pair is locked out; a success deletes the
+    pair's rows and the cron tick deletes old ones. No `tenant_id`: login happens before a studio is
+    chosen, and no foreign key: a wrong email has no user."""
+
+    __tablename__ = "login_attempts"
+    __table_args__ = (Index("ix_login_attempts_pair", "email", "ip", "created_at"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, server_default=func.gen_random_uuid())
+    email: Mapped[str]
+    ip: Mapped[str]
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

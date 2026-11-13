@@ -48,7 +48,12 @@ export interface paths {
          *
          *     Returns a short-lived access token (JWT, 15 min) to send as `Authorization: Bearer ...`, and
          *     a long-lived refresh token (30 days). Any failure (unknown email, wrong password, account
-         *     without a password) gives the same `401 invalid_credentials`.
+         *     without a password, or a pair locked out by too many failures) gives the same
+         *     `401 invalid_credentials`.
+         *
+         *     Rate limit (step 80a): `login_max_failures` failures within `login_lockout_minutes` for the same
+         *     (email, IP) pair lock that pair, even for the right password; a success clears the pair.
+         *     ponytail: count then insert is not atomic, so parallel guesses can overshoot the limit a little.
          */
         post: operations["login_auth_login_post"];
         delete?: never;
@@ -280,7 +285,7 @@ export interface paths {
         put?: never;
         /**
          * Tick
-         * @description Scheduled work, safe to call as often as you like. Four jobs, in this order:
+         * @description Scheduled work, safe to call as often as you like. Five jobs, in this order:
          *
          *     1. Top up every weekly class that has not ended to its four-week horizon, in every studio (each
          *        series knows its own studio). Add-only: nothing is ever deleted, and a session that exists
@@ -289,7 +294,8 @@ export interface paths {
          *     2. Remind the coach of each class that ended without a report (`queue_report_reminders`; 68d).
          *     3. Ask members "Are you coming?" about classes starting within three hours
          *        (`queue_rsvp_reminders`; 70d).
-         *     4. Send the push notifications waiting in the outbox (`push.py`; step 68b), those just queued
+         *     4. Delete login failures older than the lock-out window (`LoginAttempt`; step 80a).
+         *     5. Send the push notifications waiting in the outbox (`push.py`; step 68b), those just queued
          *        included.
          *
          *     ponytail: no per-studio filter and no run log; add them when there are more jobs.
