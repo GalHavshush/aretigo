@@ -16,6 +16,13 @@ class Settings(BaseSettings):
     # fake; the access token is only needed if the Expo project turned on "enhanced security".
     expo_push_url: str = "https://exp.host/--/api/v2/push/send"
     expo_access_token: str | None = None
+    # Login rate limit (step 80a): this many failed logins for one email from one IP within the window
+    # lock that pair out until the oldest failures age out of the window.
+    login_max_failures: int = 10
+    login_lockout_minutes: int = 15
+    # Behind a proxy or tunnel the API sees the proxy's address. Name the header that carries the real
+    # one (for example `CF-Connecting-IP` behind a Cloudflare Tunnel); leave unset when nothing sits in front.
+    client_ip_header: str | None = None
     # Outgoing mail. The defaults are the local Mailpit from `docker compose up -d`, so dev and CI
     # need nothing; production sets all three to its provider.
     smtp_host: str = "localhost"

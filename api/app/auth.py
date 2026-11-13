@@ -1,16 +1,17 @@
 import logging
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel
-from sqlalchemy import select, update
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.db import get_session
-from app.models import RefreshToken, User
+from app.models import LoginAttempt, RefreshToken, User
 from app.security import (
     DUMMY_HASH,
     REFRESH_TOKEN_TTL,
@@ -142,26 +143,62 @@ def _invalid_refresh_token() -> HTTPException:
     )
 
 
+def client_ip(request: Request) -> str:
+    """Where the request came from: the configured proxy header if there is one, else the socket.
+    ponytail: trusts the header's first value, so only set `client_ip_header` when a proxy you run
+    always overwrites it."""
+    header = get_settings().client_ip_header
+    forwarded = request.headers.get(header) if header else None
+    if forwarded:
+        return forwarded.split(",")[0].strip()[:45]
+    return request.client.host if request.client else "unknown"
+
+
 @router.post("/login")
 async def login(
-    body: LoginRequest, session: Annotated[AsyncSession, Depends(get_session)]
+    body: LoginRequest, request: Request, session: Annotated[AsyncSession, Depends(get_session)]
 ) -> TokenResponse:
     """Exchange email + password for tokens.
 
     Returns a short-lived access token (JWT, 15 min) to send as `Authorization: Bearer ...`, and
     a long-lived refresh token (30 days). Any failure (unknown email, wrong password, account
-    without a password) gives the same `401 invalid_credentials`.
+    without a password, or a pair locked out by too many failures) gives the same
+    `401 invalid_credentials`.
+
+    Rate limit (step 80a): `login_max_failures` failures within `login_lockout_minutes` for the same
+    (email, IP) pair lock that pair, even for the right password; a success clears the pair.
+    ponytail: count then insert is not atomic, so parallel guesses can overshoot the limit a little.
     """
+    settings = get_settings()
     email = body.email.strip().lower()
+    ip = client_ip(request)
+    # What the table stores: capped, so a huge "email" cannot overflow the index; no NUL (Postgres rejects it).
+    key = email[:254]
+    trackable = "\x00" not in email
+    window_start = datetime.now(UTC) - timedelta(minutes=settings.login_lockout_minutes)
+    pair = (LoginAttempt.email == key, LoginAttempt.ip == ip)
+    locked = (
+        trackable
+        and (
+            await session.scalar(
+                select(func.count())
+                .select_from(LoginAttempt)
+                .where(*pair, LoginAttempt.created_at > window_start)
+            )
+            or 0
+        )
+        >= settings.login_max_failures
+    )
     # A NUL cannot be in any stored email (and Postgres would raise on the lookup): same as unknown.
     user = (
         None if "\x00" in email else await session.scalar(select(User).where(User.email == email))
     )
     # Always run one argon2 verify, in a thread: it is deliberately slow and would otherwise
     # block the event loop (every other request) while it runs.
-    stored = user.password_hash if user and user.password_hash else DUMMY_HASH
+    # A locked pair verifies a dummy too, so the lock does not show in the timing.
+    stored = user.password_hash if user and user.password_hash and not locked else DUMMY_HASH
     password_ok = await run_in_threadpool(verify_password, body.password, stored)
-    if user and user.password_hash and password_ok:
+    if user and user.password_hash and password_ok and not locked:
         # The verify took a while. If a password reset committed meanwhile, the password we just
         # checked is the old one, and it must not start a session after the reset has signed
         # everyone out. The reset holds this lock until it commits, so wait for it, then compare
@@ -172,13 +209,19 @@ async def login(
         password_ok = current == user.password_hash
 
     # One identical error for unknown email, wrong password and no-password users: no enumeration.
-    if not (user and user.password_hash and password_ok):
+    if locked or not (user and user.password_hash and password_ok):
+        if (
+            trackable and not locked
+        ):  # a locked attempt adds nothing, so the lock still ends on time
+            session.add(LoginAttempt(email=key, ip=ip))
+            await session.commit()  # saved even though this request ends in an error
         raise HTTPException(
             status_code=401,
             detail="invalid_credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
 
+    await session.execute(delete(LoginAttempt).where(*pair))  # a success clears the pair's failures
     access_token = create_access_token(user.id)
     refresh_token = await issue_refresh_token(session, user.id)
     # First endpoint that writes: nothing is saved until commit. Commit last, after everything

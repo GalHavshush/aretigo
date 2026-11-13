@@ -1,16 +1,16 @@
 import secrets
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import or_, select
+from sqlalchemy import delete, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import Settings, get_settings
 from app.db import get_session
-from app.models import ClassSeries
+from app.models import ClassSeries, LoginAttempt
 from app.push import PushSenderDep, queue_report_reminders, queue_rsvp_reminders, send_pending
 from app.series import generate_sessions
 
@@ -42,7 +42,7 @@ class TickOut(BaseModel):
 async def tick(
     session: Annotated[AsyncSession, Depends(get_session)], sender: PushSenderDep
 ) -> TickOut:
-    """Scheduled work, safe to call as often as you like. Four jobs, in this order:
+    """Scheduled work, safe to call as often as you like. Five jobs, in this order:
 
     1. Top up every weekly class that has not ended to its four-week horizon, in every studio (each
        series knows its own studio). Add-only: nothing is ever deleted, and a session that exists
@@ -51,7 +51,8 @@ async def tick(
     2. Remind the coach of each class that ended without a report (`queue_report_reminders`; 68d).
     3. Ask members "Are you coming?" about classes starting within three hours
        (`queue_rsvp_reminders`; 70d).
-    4. Send the push notifications waiting in the outbox (`push.py`; step 68b), those just queued
+    4. Delete login failures older than the lock-out window (`LoginAttempt`; step 80a).
+    5. Send the push notifications waiting in the outbox (`push.py`; step 68b), those just queued
        included.
 
     ponytail: no per-studio filter and no run log; add them when there are more jobs."""
@@ -77,6 +78,8 @@ async def tick(
             await session.rollback()
     reminders_queued = await queue_report_reminders(session)
     rsvp_reminders_queued = await queue_rsvp_reminders(session)
+    cutoff = datetime.now(UTC) - timedelta(minutes=get_settings().login_lockout_minutes)
+    await session.execute(delete(LoginAttempt).where(LoginAttempt.created_at <= cutoff))
     await session.commit()
     pushes_sent = await send_pending(session, sender)
     return TickOut(
