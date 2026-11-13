@@ -1,5 +1,5 @@
 import type { BottomTabBarProps } from "expo-router/js-tabs";
-import { I18nManager, Pressable, StyleSheet, View } from "react-native";
+import { Pressable, StyleSheet, View } from "react-native";
 
 import { Text } from "@/components/text";
 import { useTheme } from "@/theme/use-theme";
@@ -14,9 +14,10 @@ const STROKE = 2;
 // The icons are drawn with plain views, so the bar needs no icon or SVG library.
 function Icon({ name, color }: { name: string; color: string }) {
   const line = { backgroundColor: color, position: "absolute" as const };
-  // The icons are drawn with absolute left/right offsets, which React Native mirrors in right-to-left; flip the
-  // whole icon back so a clock hand does not turn the other way round.
-  const iconStyle = I18nManager.isRTL ? [styles.icon, { transform: [{ scaleX: -1 }] }] : styles.icon;
+  // The icons are drawn with absolute left/right offsets and left/top borders. React Native mirrors those in
+  // right-to-left, and iOS and Android do it differently (the house roof broke on Android), so each icon is laid
+  // out left-to-right whatever the language: a house or a clock does not turn round in Hebrew.
+  const iconStyle = styles.icon;
   if (name === "home") {
     return (
       <View style={iconStyle}>
@@ -118,7 +119,7 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
   },
   tab: { flex: 1, minHeight: TAB_BAR_SPACE, alignItems: "center", justifyContent: "center", gap: 2 },
-  icon: { width: ICON, height: ICON },
+  icon: { width: ICON, height: ICON, direction: "ltr" },
   page: { position: "absolute", left: 4, right: 4, top: 2, bottom: 2, borderWidth: STROKE, borderRadius: 4 },
   calendar: { position: "absolute", left: 2, right: 2, top: 4, bottom: 2, borderWidth: STROKE, borderRadius: 5 },
   roof: { position: "absolute", left: 6, top: 3, width: 12, height: 12, borderLeftWidth: STROKE, borderTopWidth: STROKE, transform: [{ rotate: "45deg" }] },

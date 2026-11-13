@@ -1,5 +1,5 @@
 import { useSession } from "@/auth/session";
-import { useLocalSearchParams, useNavigation, usePreventRemove, useRouter } from "expo-router";
+import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
 import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -82,7 +82,6 @@ type FormProps = {
 function Form({ classLine, saved, attendees, save, setAttended }: FormProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
-  const navigation = useNavigation();
   const t = useT();
   // Starts from what was loaded; after that the text belongs to the form, not to the server's copy.
   const [form, setForm] = useState(saved);
@@ -95,10 +94,11 @@ function Form({ classLine, saved, attendees, save, setAttended }: FormProps) {
 
   // Leaving with unsaved text asks first. After a save `done` lifts the guard, and only then the
   // screen is left (the effect runs after the render that lifted it).
-  usePreventRemove(isDirty(form, saved) && !done, ({ data }) => {
+  // Discard lifts the same guard a save does: re-sending the blocked action would be stopped by the guard again.
+  usePreventRemove(isDirty(form, saved) && !done, () => {
     Alert.alert(t("report.discard.title"), t("report.discard.message"), [
       { text: t("report.discard.keep"), style: "cancel" },
-      { text: t("report.discard.confirm"), style: "destructive", onPress: () => navigation.dispatch(data.action) },
+      { text: t("report.discard.confirm"), style: "destructive", onPress: () => setDone(true) },
     ]);
   });
   useEffect(() => {

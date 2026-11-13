@@ -44,14 +44,14 @@ export function Hero({ children, logoSize }: { children: ReactNode; logoSize?: n
 }
 
 // The rounded panel that slides up from the bottom, holding the form or the choices.
-export function Sheet({ children }: { children: ReactNode }) {
+export function Sheet({ children, keyboardOpen }: { children: ReactNode; keyboardOpen?: boolean }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View
       style={[
         styles.sheet,
-        { backgroundColor: colors.background, paddingBottom: insets.bottom + space.xl },
+        { backgroundColor: colors.background, paddingBottom: (keyboardOpen ? 0 : insets.bottom) + space.xl },
       ]}
     >
       {children}
