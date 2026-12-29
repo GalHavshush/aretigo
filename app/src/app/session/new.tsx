@@ -11,6 +11,7 @@ import { Screen } from "@/components/screen";
 import { SessionFields } from "@/components/session-fields";
 import { Text } from "@/components/text";
 import { UntilRow } from "@/components/until-row";
+import { goBack } from "@/go-back";
 import { useT } from "@/i18n/use-language";
 import {
   DURATIONS,
@@ -86,7 +87,7 @@ export default function NewSessionScreen() {
     if (weekly) {
       const outcome = await createSeries(toSeriesPayload(form, zone, seatsShown, until));
       setBusy(false);
-      if (outcome === "ok") router.back();
+      if (outcome === "ok") goBack();
       else setMessage(createMessage(t, outcome));
       return;
     }

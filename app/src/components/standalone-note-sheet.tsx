@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { Alert, KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
+import { confirm } from "@/confirm";
 import { useT } from "@/i18n/use-language";
 import { canSaveNote, MAX_NOTE_LENGTH, noteMessage, type NoteOutcome, type StandaloneNote } from "@/schedule/notes";
 import { radius, space } from "@/theme/tokens";
@@ -39,11 +40,16 @@ export function StandaloneNoteSheet({ name, note, readOnly, onSave, onDelete, on
     else setMessage(noteMessage(t, result));
   }
 
-  const askDelete = () =>
-    Alert.alert(t("notes.deleteAsk"), t("notes.deleteBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      { text: t("notes.delete"), style: "destructive", onPress: () => void finish(onDelete()) },
-    ]);
+  async function askDelete() {
+    const yes = await confirm({
+      title: t("notes.deleteAsk"),
+      message: t("notes.deleteBody"),
+      confirm: t("notes.delete"),
+      cancel: t("common.cancel"),
+      danger: true,
+    });
+    if (yes) void finish(onDelete());
+  }
 
   return (
     <Modal transparent animationType="slide" visible onRequestClose={onClose}>

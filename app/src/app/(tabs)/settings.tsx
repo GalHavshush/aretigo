@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { Alert, I18nManager, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ScrollView, StyleSheet, Switch, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { roleLabel } from "@/auth/role";
@@ -17,6 +17,8 @@ import { Segmented } from "@/components/segmented";
 import { StudioMark } from "@/components/studio-badge";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { Text } from "@/components/text";
+import { confirm } from "@/confirm";
+import { isRtlNow } from "@/i18n/direction";
 import { needsRestart } from "@/i18n/language";
 import { LANGUAGES, type Language } from "@/i18n/translate";
 import { useLanguage } from "@/i18n/use-language";
@@ -47,26 +49,28 @@ export default function Settings() {
 
   // A language with the other reading direction needs the app to restart (the layout direction is only read at
   // start), so ask first; the choice is saved and the restart happens when the person agrees.
-  function pickLanguage(value: Language) {
-    if (!needsRestart(value, I18nManager.isRTL)) return setLanguage(value);
-    Alert.alert(t("language.restartTitle"), t("language.restartBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      { text: t("language.restartConfirm"), onPress: () => setLanguage(value) },
-    ]);
+  async function pickLanguage(value: Language) {
+    if (!needsRestart(value, isRtlNow())) return setLanguage(value);
+    const yes = await confirm({
+      title: t("language.restartTitle"),
+      message: t("language.restartBody"),
+      confirm: t("language.restartConfirm"),
+      cancel: t("common.cancel"),
+    });
+    if (yes) setLanguage(value);
   }
-  // Asks first, saying what is kept and what is erased; a refusal is explained in its own alert.
-  function confirmLeave() {
-    Alert.alert(t("leave.title", { studio: studio?.name ?? "" }), t("leave.body"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("leave.confirm"),
-        style: "destructive",
-        onPress: async () => {
-          const message = leaveMessage(t, await leaveForGood());
-          if (message) Alert.alert(t("leave.failed"), message);
-        },
-      },
-    ]);
+  // Asks first, saying what is kept and what is erased; a refusal is explained in a message of its own.
+  async function confirmLeave() {
+    const yes = await confirm({
+      title: t("leave.title", { studio: studio?.name ?? "" }),
+      message: t("leave.body"),
+      confirm: t("leave.confirm"),
+      cancel: t("common.cancel"),
+      danger: true,
+    });
+    if (!yes) return;
+    const message = leaveMessage(t, await leaveForGood());
+    if (message) await confirm({ title: t("leave.failed"), message, confirm: t("common.ok") });
   }
   // only offered to people who belong to more than one studio
   const canSwitch = (user?.memberships.length ?? 0) > 1;
@@ -157,7 +161,7 @@ export default function Settings() {
 
         <ListGroup title={t("settings.account")}>
           <ListRow label={t("profile.title")} onPress={() => router.push("/profile")} />
-          {studio && <ListRow label={t("leave.link")} danger plain onPress={confirmLeave} />}
+          {studio && <ListRow label={t("leave.link")} danger plain onPress={() => void confirmLeave()} />}
           <ListRow label={t("account.signOut")} plain onPress={signOut} />
           <ListRow label={t("delete.link")} danger plain onPress={() => setDeleting(true)} />
         </ListGroup>
@@ -178,7 +182,7 @@ export default function Settings() {
           title={t("account.language")}
           options={LANGUAGES.map((l) => ({ value: l.value as string, label: l.name }))}
           selected={language}
-          onPick={(value) => pickLanguage(value as Language)}
+          onPick={(value) => void pickLanguage(value as Language)}
           onClose={() => setPicking(false)}
         />
       )}

@@ -1,5 +1,6 @@
-import { I18nManager, Platform, StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 
+import { isRtlNow } from "@/i18n/direction";
 import { type ColorName } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
@@ -17,9 +18,9 @@ export const chevronAngle = (direction: ChevronDirection, rtl: boolean): number 
 
 export function Chevron({ direction = "forward", color = "textMuted", size = 9 }: { direction?: ChevronDirection; color?: ColorName; size?: number }) {
   const { colors } = useTheme();
-  const angle = chevronAngle(direction, I18nManager.isRTL);
+  const angle = chevronAngle(direction, isRtlNow());
   // Android swaps a view's left and right border in right-to-left, iOS does not; this keeps the drawn corner top + right.
-  const side = Platform.OS === "android" && I18nManager.isRTL ? { borderLeftWidth: 2 } : { borderRightWidth: 2 };
+  const side = Platform.OS === "android" && isRtlNow() ? { borderLeftWidth: 2 } : { borderRightWidth: 2 };
   return (
     <View
       accessibilityElementsHidden

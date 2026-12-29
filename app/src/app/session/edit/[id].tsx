@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useMemo, useState } from "react";
 import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -11,6 +11,7 @@ import { Screen } from "@/components/screen";
 import { SessionFields } from "@/components/session-fields";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
+import { goBack } from "@/go-back";
 import { useT } from "@/i18n/use-language";
 import { changeCount, changeMessage, editDays, editDurations, editForm, toPatch } from "@/schedule/edit-session";
 import { seatsValue, times } from "@/schedule/new-session";
@@ -53,7 +54,6 @@ function Form({ session, edit }: { session: SessionDetail; edit: ReturnType<type
   const studio = s as Studio;
   const staff = useStaff(studio.role === "owner");
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const t = useT();
   const zone = studio.timezone;
   const [now] = useState(Date.now);
@@ -76,7 +76,7 @@ function Form({ session, edit }: { session: SessionDetail; edit: ReturnType<type
     setMessage(null);
     const outcome = await edit(patch);
     setBusy(false);
-    if (outcome === "ok") router.back();
+    if (outcome === "ok") goBack();
     else setMessage(changeMessage(t, outcome));
   }
 

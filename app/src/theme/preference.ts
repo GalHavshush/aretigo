@@ -1,6 +1,5 @@
-import * as SecureStore from "expo-secure-store";
-
 import type { Key } from "@/i18n/en";
+import { preferences } from "@/storage";
 
 // Light, dark, or whatever the phone is set to.
 export type Preference = "system" | "light" | "dark";
@@ -19,6 +18,6 @@ export function parsePreference(raw: string | null): Preference {
 // A choice about this phone, not about the account, so sign-out leaves it alone.
 const KEY = "app.appearance";
 
-export const savePreference = (p: Preference): Promise<void> => SecureStore.setItemAsync(KEY, p);
+export const savePreference = (p: Preference): Promise<void> => preferences.set(KEY, p);
 export const loadPreference = async (): Promise<Preference> =>
-  parsePreference(await SecureStore.getItemAsync(KEY));
+  parsePreference(await preferences.get(KEY));

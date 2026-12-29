@@ -6,6 +6,7 @@ export const en = {
   "common.wentWrong": "Something went wrong. Try again.",
   "common.tryAgain": "Try again",
   "common.cancel": "Cancel",
+  "common.ok": "OK",
   "common.cancelled": "Cancelled",
 
   "rsvp.going": "Going",

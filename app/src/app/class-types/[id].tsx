@@ -1,6 +1,6 @@
-import { useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession } from "@/auth/session";
@@ -11,6 +11,8 @@ import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
+import { confirm } from "@/confirm";
+import { goBack } from "@/go-back";
 import { useT } from "@/i18n/use-language";
 import { modeChoices, toBody, toggleGroup, typeForm, typeMessage, type ClassType, type Mode } from "@/schedule/class-types";
 import { useGroups } from "@/schedule/use-groups";
@@ -52,7 +54,6 @@ export default function ClassTypeFormScreen() {
 function Form({ type, types }: { type: ClassType | undefined; types: ReturnType<typeof useClassTypes> }) {
   const { studio } = useSession();
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const t = useT();
   const groups = useGroups();
   const [form, setForm] = useState(() => typeForm(type));
@@ -67,28 +68,27 @@ function Form({ type, types }: { type: ClassType | undefined; types: ReturnType<
     setMessage(null);
     const outcome = await (type ? types.update(type.id, body) : types.create(body));
     setBusy(false);
-    if (outcome === "ok") router.back();
+    if (outcome === "ok") goBack();
     else setMessage(typeMessage(t, outcome));
   }
 
   // Archiving hides the type from New class; classes and reports that use it stay.
-  function askArchive() {
+  async function askArchive() {
     if (!type) return;
-    Alert.alert(t("classTypes.archiveAsk", { name: type.name }), t("classTypes.archiveAskBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("classTypes.archive"),
-        style: "destructive",
-        onPress: async () => {
-          setBusy(true);
-          setMessage(null);
-          const outcome = await types.archive(type.id);
-          setBusy(false);
-          if (outcome === "ok") router.back();
-          else setMessage(typeMessage(t, outcome));
-        },
-      },
-    ]);
+    const yes = await confirm({
+      title: t("classTypes.archiveAsk", { name: type.name }),
+      message: t("classTypes.archiveAskBody"),
+      confirm: t("classTypes.archive"),
+      cancel: t("common.cancel"),
+      danger: true,
+    });
+    if (!yes) return;
+    setBusy(true);
+    setMessage(null);
+    const outcome = await types.archive(type.id);
+    setBusy(false);
+    if (outcome === "ok") goBack();
+    else setMessage(typeMessage(t, outcome));
   }
 
   return (

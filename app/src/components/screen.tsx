@@ -1,9 +1,10 @@
 import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
-import { I18nManager, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Logo } from "@/components/logo";
+import { isRtlNow } from "@/i18n/direction";
 import { radius, space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
@@ -26,7 +27,7 @@ export function Screen({ children, accent = false }: { children: ReactNode; acce
 export function Hero({ children, logoSize }: { children: ReactNode; logoSize?: number }) {
   const insets = useSafeAreaInsets();
   // The logo bleeds off the same (right) edge in every language: in right-to-left "end" is the left, so use "start".
-  const side = I18nManager.isRTL ? "start" : "end";
+  const side = isRtlNow() ? "start" : "end";
   return (
     <View style={[styles.fill, { paddingTop: insets.top + space.lg }, !logoSize && styles.clip]}>
       {/* The hero is orange in light and dark mode, so its status bar content is always dark. */}
