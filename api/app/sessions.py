@@ -413,7 +413,8 @@ async def update_session(
     await session.flush()
     if moved:  # only the start time is news; the end time, coach, capacity and preview are not
         await queue_class_notices(session, "moved", [row.id])
-    if "capacity" in changes:  # more seats (or unlimited) may let waiting people in
+    # More seats (or unlimited) may let waiting people in, but nobody gets into a class that started.
+    if "capacity" in changes and row.starts_at > datetime.now(UTC):
         mode = await session.scalar(
             select(ClassType.attendance_mode).where(ClassType.id == row.class_type_id)
         )

@@ -435,6 +435,7 @@ export const en = {
   "session.yourPlan": "Your plan",
   "session.stale": "Saved, but the page may be out of date.",
   "session.cancelled": "This session was cancelled.",
+  "session.started": "This class has started, so your plan can't be changed.",
 
   "report.title": "Class report",
   "report.back": "Back to the session",

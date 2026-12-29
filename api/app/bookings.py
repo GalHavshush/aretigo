@@ -166,7 +166,8 @@ async def rsvp_to_session(
     to the caller's participant in this studio, never to one named by the client. A session of
     another studio gets `404 session_not_found`, and so does, for a member, a class that is not
     made for them and that they have no plan for yet (`visibility.py`); a cancelled one gets
-    `409 session_cancelled`.
+    `409 session_cancelled`. From the moment the class starts the plan is final for everyone, staff
+    included (`409 session_started`); who actually came is recorded with the attendance route.
 
     In a booking-mode class (module on) a `going` takes one of `capacity` seats. When all are taken
     the answer is still 200 but the status is `waitlist`: the person waits in line, and the earliest
@@ -175,7 +176,12 @@ async def rsvp_to_session(
     """
     # Locks the session row: if someone else is booking this session, wait here for them to finish.
     query = (
-        select(ClassSession.status, ClassSession.capacity, ClassType.attendance_mode)
+        select(
+            ClassSession.status,
+            ClassSession.starts_at,
+            ClassSession.capacity,
+            ClassType.attendance_mode,
+        )
         .join(ClassType, ClassType.id == ClassSession.class_type_id)
         .where(ClassSession.id == session_id, ClassSession.tenant_id == ctx.tenant_id)
         .with_for_update(of=ClassSession, key_share=True)
@@ -185,6 +191,9 @@ async def rsvp_to_session(
         raise HTTPException(status_code=404, detail="session_not_found")
     if found.status == "cancelled":
         raise HTTPException(status_code=409, detail="session_cancelled")
+    # The clock is read after the lock: someone who waited for it while the class began is refused.
+    if datetime.now(UTC) >= found.starts_at:
+        raise HTTPException(status_code=409, detail="session_started")
 
     participant_id = await session.scalar(
         select(Participant.id).where(

@@ -370,7 +370,8 @@ async def update_series(
         )
         if await booking_applies(session, ctx.tenant_id, mode):
             for s in follow:
-                await promote_waitlist(session, s.id, s.capacity)
+                if s.starts_at > datetime.now(UTC):  # today's class may have moved into the past
+                    await promote_waitlist(session, s.id, s.capacity)
     moved = [s.id for s in follow if s.starts_at != starts_before[s.id]]
     if moved:  # one push per person, even if several of their classes moved
         await queue_class_notices(session, "moved", moved)

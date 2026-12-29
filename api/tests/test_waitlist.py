@@ -2,10 +2,19 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text, update
 from sqlalchemy.exc import IntegrityError
 
-from app.models import ClassSession, ClassType, Membership, Participant, Rsvp, Tenant, User
+from app.models import (
+    ClassSession,
+    ClassType,
+    Membership,
+    Participant,
+    PushOutbox,
+    Rsvp,
+    Tenant,
+    User,
+)
 
 
 async def a_session(db_session, studio, capacity=1, mode="booking", modules=("booking",)):
@@ -14,7 +23,7 @@ async def a_session(db_session, studio, capacity=1, mode="booking", modules=("bo
     ct = ClassType(tenant_id=studio.id, name=f"class {uuid.uuid4()}", attendance_mode=mode)
     db_session.add(ct)
     await db_session.flush()
-    start = datetime(2026, 10, 20, 15, tzinfo=UTC)
+    start = datetime.now(UTC) + timedelta(days=7)
     row = ClassSession(
         tenant_id=studio.id,
         class_type_id=ct.id,
@@ -329,6 +338,49 @@ async def test_studios_do_not_share_waitlists(client, two_tenants, db_session):
 
     assert await status_of(db_session, a, "member", sid_a) == "going"
     assert await status_of(db_session, b, "member", sid_b) == "waitlist"
+
+
+# --- a class that has started: the queue is over ---
+
+
+async def started_with_a_queue(client, two_tenants, db_session) -> uuid.UUID:
+    """The coach holds the only seat, the member waits, and then the class starts."""
+    a = two_tenants.a
+    sid = await a_session(db_session, a, capacity=1)
+    await rsvp(client, two_tenants, a, "coach", sid, "going")
+    await rsvp(client, two_tenants, a, "member", sid, "going")
+    start = datetime.now(UTC) - timedelta(minutes=1)
+    await db_session.execute(
+        update(ClassSession)
+        .where(ClassSession.id == sid)
+        .values(starts_at=start, ends_at=start + timedelta(hours=1))
+    )
+    return sid
+
+
+async def test_giving_up_a_seat_after_the_start_changes_nothing(client, two_tenants, db_session):
+    a = two_tenants.a
+    sid = await started_with_a_queue(client, two_tenants, db_session)
+
+    response = await rsvp(client, two_tenants, a, "coach", sid, "not_going")
+
+    assert (response.status_code, response.json()["detail"]) == (409, "session_started")
+    assert await status_of(db_session, a, "coach", sid) == "going"
+    assert await status_of(db_session, a, "member", sid) == "waitlist"
+
+
+@pytest.mark.parametrize("capacity", [5, None])
+async def test_more_seats_after_the_start_promote_and_notify_nobody(
+    client, two_tenants, db_session, capacity
+):
+    a = two_tenants.a
+    sid = await started_with_a_queue(client, two_tenants, db_session)
+
+    response = await patch_capacity(client, two_tenants, a, sid, capacity)
+
+    assert (response.status_code, response.json()["capacity"]) == (200, capacity)
+    assert await status_of(db_session, a, "member", sid) == "waitlist"
+    assert await db_session.scalar(select(func.count()).select_from(PushOutbox)) == 0
 
 
 # --- the database's own rules ---

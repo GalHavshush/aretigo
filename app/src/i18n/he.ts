@@ -426,6 +426,7 @@ export const he: Dictionary = {
   "session.yourPlan": "אישור ההגעה שלכם",
   "session.stale": "נשמר, אבל ייתכן שהעמוד לא מעודכן.",
   "session.cancelled": "השיעור בוטל.",
+  "session.started": "השיעור כבר התחיל, אי אפשר לשנות את התשובה.",
   "report.title": "דוח שיעור",
   "report.back": "חזרה לשיעור",
   "report.loadError": "לא הצלחנו לטעון את הדוח.",

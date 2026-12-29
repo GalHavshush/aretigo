@@ -8,11 +8,13 @@ from sqlalchemy.exc import IntegrityError
 from app.models import ClassSession, ClassType, Participant, Rsvp
 
 
-async def a_session(db_session, studio, status="scheduled") -> uuid.UUID:
+async def a_session(
+    db_session, studio, status="scheduled", starts_in=timedelta(days=7)
+) -> uuid.UUID:
     ct = ClassType(tenant_id=studio.id, name="Open mat")
     db_session.add(ct)
     await db_session.flush()
-    start = datetime(2026, 10, 20, 15, tzinfo=UTC)
+    start = datetime.now(UTC) + starts_in
     row = ClassSession(
         tenant_id=studio.id,
         class_type_id=ct.id,
@@ -203,3 +205,60 @@ async def test_the_same_person_rsvps_separately_in_two_studios(client, two_tenan
     assert crossed.status_code == 404
     statuses = (await db_session.execute(select(Rsvp.session_id, Rsvp.status))).all()
     assert dict(statuses) == {sid_a: "going", sid_b: "maybe"}
+
+
+# --- a class that has started ---
+
+
+@pytest.mark.parametrize(
+    ("before_start", "allowed"),
+    [
+        (timedelta(microseconds=1), True),
+        (timedelta(0), False),  # exactly at the start
+        (timedelta(microseconds=-1), False),
+        (timedelta(days=-7), False),
+    ],
+)
+async def test_the_plan_is_final_from_the_moment_the_class_starts(
+    client, two_tenants, db_session, monkeypatch, before_start, allowed
+):
+    a = two_tenants.a
+    sid = await a_session(db_session, a)
+    starts_at = await db_session.scalar(
+        select(ClassSession.starts_at).where(ClassSession.id == sid)
+    )
+
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return starts_at - before_start
+
+    monkeypatch.setattr("app.bookings.datetime", Clock)
+
+    response = await rsvp(client, two_tenants, a, "member", sid, "going")
+
+    if allowed:
+        assert response.status_code == 200
+    else:
+        assert (response.status_code, response.json()["detail"]) == (409, "session_started")
+        assert await rows(db_session) == {}
+
+
+@pytest.mark.parametrize("role", ["owner", "coach", "member"])
+async def test_nobody_can_answer_for_a_started_class(client, two_tenants, db_session, role):
+    a = two_tenants.a
+    sid = await a_session(db_session, a, starts_in=timedelta(minutes=-1))
+
+    response = await rsvp(client, two_tenants, a, role, sid, "not_going")
+
+    assert (response.status_code, response.json()["detail"]) == (409, "session_started")
+    assert await rows(db_session) == {}
+
+
+async def test_a_cancelled_class_in_the_past_still_says_cancelled(client, two_tenants, db_session):
+    a = two_tenants.a
+    sid = await a_session(db_session, a, status="cancelled", starts_in=timedelta(days=-1))
+
+    response = await rsvp(client, two_tenants, a, "member", sid, "going")
+
+    assert (response.status_code, response.json()["detail"]) == (409, "session_cancelled")

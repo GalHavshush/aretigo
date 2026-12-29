@@ -106,7 +106,7 @@ async def test_everyone_records_their_own_attendance_without_an_rsvp(
 
 async def test_attendance_and_rsvp_do_not_overwrite_each_other(client, two_tenants, db_session):
     a = two_tenants.a
-    sid = await a_session(db_session, a, timedelta(minutes=-5))
+    sid = await a_session(db_session, a, timedelta(minutes=5))  # both are open
     me = await participant_of(db_session, a, "member")
     headers = two_tenants.headers(a.users["member"], a.id)
 
