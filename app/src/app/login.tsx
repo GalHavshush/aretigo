@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Keyboard, KeyboardAvoidingView, Platform, View } from "react-native";
+import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 
 import { Button } from "@/components/button";
 import { Hero, Screen, Sheet } from "@/components/screen";
@@ -109,9 +109,17 @@ export default function Login() {
             onPress={submit}
             disabled={!canSubmit}
           />
-          <Button variant="link" title={t("login.forgot")} onPress={() => router.push("/forgot-password")} />
+          <View style={styles.links}>
+            <Button variant="link" title={t("login.forgot")} onPress={() => router.push("/forgot-password")} />
+            <Button variant="link" title={t("login.createStudio")} onPress={() => router.push("/create-studio")} />
+          </View>
         </Sheet>
       </KeyboardAvoidingView>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  // side by side, so the sheet is no taller; on a narrow phone or with large text the second one wraps
+  links: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center" },
+});

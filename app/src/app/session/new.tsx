@@ -117,7 +117,17 @@ export default function NewSessionScreen() {
             {prefilled && <Text color="textMuted">{t("newSession.prefilled")}</Text>}
             <View style={styles.group}>
               <Text variant="eyebrow">{t("newSession.classType")}</Text>
-              {classTypes.types.length === 0 && <Text color="textMuted">{t("newSession.noTypes")}</Text>}
+              {classTypes.types.length === 0 &&
+                (owner ? (
+                  // replaces this page, so saving the type goes back to where the person came from
+                  <Button
+                    variant="outline"
+                    title={t("classTypes.new")}
+                    onPress={() => router.replace({ pathname: "/class-types/[id]", params: { id: "new" } })}
+                  />
+                ) : (
+                  <Text color="textMuted">{t("newSession.noTypes")}</Text>
+                ))}
               <View style={styles.wrap}>
                 {classTypes.types.map((c) => (
                   <ChoiceChip

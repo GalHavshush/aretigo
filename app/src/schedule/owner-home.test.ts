@@ -1,5 +1,5 @@
 import type { Counts } from "./attendance-counts";
-import { attendanceByClass, attendanceGlance, attendanceRate, coachAttendance, FEW_GOING, needsAttention, perCoach, studioToday, weekGlance, type Plans } from "./owner-home";
+import { attendanceByClass, attendanceGlance, attendanceRate, coachAttendance, FEW_GOING, firstStep, needsAttention, perCoach, studioToday, weekGlance, type Plans } from "./owner-home";
 import type { ScheduledSession } from "./use-schedule";
 
 const at = (d: number, h: number) => `2026-11-${String(d).padStart(2, "0")}T${String(h).padStart(2, "0")}:00:00Z`;
@@ -102,4 +102,10 @@ test("each coach gets a rate and their no-shows from started classes", () => {
       ["b", { didntShow: 1, rate: 80 }],
     ]),
   );
+});
+
+test("a new studio is asked for a class type first, then for a class, then for nothing", () => {
+  expect(firstStep(0, 0)).toBe("type");
+  expect(firstStep(1, 0)).toBe("class");
+  expect(firstStep(1, 1)).toBeNull();
 });

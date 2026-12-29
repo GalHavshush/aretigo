@@ -90,6 +90,7 @@ function Navigator() {
       <Stack.Protected guard={status === "signedOut"}>
         <Stack.Screen name="login" />
         <Stack.Screen name="forgot-password" />
+        <Stack.Screen name="create-studio" />
       </Stack.Protected>
       {/* The links in a reset or an invitation email open here whether the person is signed in or not. */}
       <Stack.Screen name="reset-password" />
