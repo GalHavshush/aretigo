@@ -16,7 +16,7 @@ import { WalkInSheet } from "@/components/walk-in-sheet";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { useLanguage } from "@/i18n/use-language";
-import { personRow, SEARCH_FROM, searchPeople, type Member } from "@/schedule/people";
+import { personRow, SEARCH_FROM, searchPeople, visitNote, type Member } from "@/schedule/people";
 import { sendInvite } from "@/schedule/use-invite";
 import { useGroups } from "@/schedule/use-groups";
 import { usePeople } from "@/schedule/use-people";
@@ -25,10 +25,10 @@ import { walkInRow, type WalkIn } from "@/schedule/walk-ins";
 import { space } from "@/theme/tokens";
 import { useTheme } from "@/theme/use-theme";
 
-// The studio's people with their roles, for owners and coaches, and below them the walk-ins (people without
-// an account). A tap opens that person's timeline; for an owner it opens a sheet (change the role or remove
-// someone; for a walk-in, fill in the email and invite them). The "+" invites by email (owners) or adds a
-// walk-in (owners and coaches).
+// The studio's people with their roles, groups and last visits, for owners and coaches, and below them the
+// walk-ins (people without an account). A tap opens that person's timeline; for an owner it opens a sheet
+// (change the role or remove someone; for a walk-in, fill in the email and invite them). The "+" invites by
+// email (owners) or adds a walk-in (owners and coaches).
 export default function PeopleScreen() {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
@@ -46,9 +46,12 @@ export default function PeopleScreen() {
   const [sentTo, setSentTo] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<Member | null>(null);
+  const [openedAt] = useState(Date.now); // only to tell this year from earlier ones
 
   const shown = people.status === "ready" ? searchPeople(people.people, query) : [];
   const shownWalkIns = searchPeople(walkIns.walkIns, query);
+  const note = (p: Member | WalkIn) =>
+    visitNote(t, p, groups.status === "ready" ? groups.groups : [], openedAt, studio?.timezone ?? "UTC");
   const openTimeline = (id: string, name: string) => () => router.push({ pathname: "/timeline/[id]", params: { id, name } });
   const timeline = (m: Member) => (m.participant_id ? openTimeline(m.participant_id, m.name) : undefined);
 
@@ -101,6 +104,7 @@ export default function PeopleScreen() {
                 <ListRow
                   key={m.user_id}
                   {...personRow(t, m)}
+                  note={note(m)}
                   onPress={isOwner ? () => setOpen(m) : timeline(m)}
                 />
               ))}
@@ -112,6 +116,7 @@ export default function PeopleScreen() {
                 <ListRow
                   key={w.id}
                   {...walkInRow(t, w)}
+                  note={note(w)}
                   onPress={isOwner ? () => setOpenWalkIn(w) : openTimeline(w.id, w.name)}
                 />
               ))}

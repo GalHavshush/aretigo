@@ -145,6 +145,8 @@ export const he: Dictionary = {
   "people.loadError": "לא הצלחנו לטעון את האנשים.",
   "people.search": "חיפוש אנשים",
   "people.noMatch": "לא נמצא אף אחד.",
+  "people.lastVisit": "ביקור אחרון {date}",
+  "people.noVisits": "עדיין בלי ביקורים",
   "people.invite": "הזמנת אדם",
   "people.add": "הוספת אדם",
   "people.addInvite": "הזמנה באימייל",

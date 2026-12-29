@@ -5,7 +5,15 @@ import pytest
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import ClassSeries, Membership, Tenant, User
+from app.models import (
+    ClassSeries,
+    ClassSession,
+    Membership,
+    Participant,
+    Rsvp,
+    Tenant,
+    User,
+)
 from app.security import create_access_token
 from tests.test_sessions import add_class_type, add_session
 
@@ -80,6 +88,88 @@ async def test_a_member_cannot_list_and_nobody_sees_another_studio(client, two_t
 
 async def test_listing_needs_a_login(client):
     assert (await client.get("/members")).status_code == 401
+
+
+# --- the group and the last visit ---
+
+
+async def participant_of(db_session, studio, user_id) -> Participant:
+    return await db_session.scalar(
+        select(Participant).where(
+            Participant.tenant_id == studio.id, Participant.user_id == user_id
+        )
+    )
+
+
+async def put_visit(db_session, studio, participant_id, days_ago, *, status=None, attended=True):
+    """A class `days_ago` days ago and what is recorded about this person in it."""
+    class_type = await add_class_type(db_session, studio)
+    when = datetime.now(UTC) - timedelta(days=days_ago)
+    session_id = await add_session(db_session, studio, class_type, when.isoformat())
+    db_session.add(
+        Rsvp(
+            tenant_id=studio.id,
+            session_id=session_id,
+            participant_id=participant_id,
+            status=status,
+            attended=attended,
+        )
+    )
+    await db_session.flush()
+    return session_id, when
+
+
+@pytest.mark.parametrize("role", ["owner", "coach"])
+async def test_the_list_has_the_group_and_the_latest_class_they_came_to(
+    client, two_tenants, db_session, role
+):
+    a = two_tenants.a
+    person = await participant_of(db_session, a, a.users["member"])
+    _, latest = await put_visit(db_session, a, person.id, 3)
+    await put_visit(db_session, a, person.id, 10)
+
+    rows = {r["name"]: r for r in (await list_members(client, two_tenants, a, role)).json()}
+
+    assert len(rows) == 3  # nobody twice, and people with no visits are still listed
+    member = rows["member of studio-a"]
+    assert member["group_id"] == str(person.group_id)
+    assert datetime.fromisoformat(member["last_visit"]) == latest
+    assert rows["coach of studio-a"]["last_visit"] is None
+
+
+async def test_only_marked_attendance_at_a_class_that_took_place_is_a_visit(
+    client, two_tenants, db_session
+):
+    a = two_tenants.a
+    person = await participant_of(db_session, a, a.users["member"])
+    await put_visit(db_session, a, person.id, 1, status="going", attended=None)
+    await put_visit(db_session, a, person.id, 2, status="going", attended=False)
+    cancelled, _ = await put_visit(db_session, a, person.id, 3)
+    (await db_session.get(ClassSession, cancelled)).status = "cancelled"
+    await db_session.flush()
+
+    rows = {r["name"]: r for r in (await list_members(client, two_tenants, a, "owner")).json()}
+
+    assert rows["member of studio-a"]["last_visit"] is None
+
+
+async def test_a_visit_to_another_studio_does_not_show_here(client, two_tenants, db_session):
+    a, b = two_tenants.a, two_tenants.b
+    group = (await participant_of(db_session, b, b.users["member"])).group_id
+    there = Participant(
+        tenant_id=b.id, user_id=a.users["member"], name="Same person", group_id=group
+    )
+    db_session.add_all(
+        [there, Membership(tenant_id=b.id, user_id=a.users["member"], role="member")]
+    )
+    await db_session.flush()
+    await put_visit(db_session, b, there.id, 1)
+
+    here = {r["user_id"]: r for r in (await list_members(client, two_tenants, a, "owner")).json()}
+    other = {r["user_id"]: r for r in (await list_members(client, two_tenants, b, "owner")).json()}
+
+    assert here[str(a.users["member"])]["last_visit"] is None
+    assert other[str(a.users["member"])]["last_visit"] is not None
 
 
 # --- changing a role ---

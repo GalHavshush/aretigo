@@ -4,7 +4,7 @@ import { searchPeople } from "./people";
 import { canAddWalkIn, canInviteWalkIn, walkInMessage, walkInOutcome, walkInRow, type WalkIn } from "./walk-ins";
 
 const t = makeTranslator("en");
-const dana: WalkIn = { id: "p1", name: "Dana", group_id: "g1", email: "dana@example.com" };
+const dana: WalkIn = { id: "p1", name: "Dana", group_id: "g1", email: "dana@example.com", last_visit: null };
 
 test("a walk-in needs a name and a group; an email is optional but must look like one", () => {
   expect(canAddWalkIn("Dana", "", "g1")).toBe(true);
@@ -21,9 +21,8 @@ test("an invitation waits for something shaped like an address", () => {
   expect(canInviteWalkIn("dana")).toBe(false);
 });
 
-test("a row shows the name, the No app badge and the address an owner is sent", () => {
-  expect(walkInRow(t, dana)).toEqual({ label: "Dana", value: "No app", note: "dana@example.com" });
-  expect(walkInRow(t, { ...dana, email: null }).note).toBeUndefined();
+test("a row shows the name and the No app badge", () => {
+  expect(walkInRow(t, dana)).toEqual({ label: "Dana", value: "No app" });
 });
 
 test("the server's refusals become outcomes with their own words", () => {

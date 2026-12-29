@@ -119,6 +119,17 @@ export const dateFormat = (instant: number, timeZone: string, locale: string) =>
     new Date(instant),
   );
 
+/** "12 Dec" for an instant, or "3 Nov 2025" when that is not this year. */
+export function pastDate(instant: number, now: number, timeZone: string, locale: string): string {
+  const thisYear = partsIn(instant, timeZone).year === partsIn(now, timeZone).year;
+  return new Intl.DateTimeFormat(locale, {
+    timeZone,
+    day: "numeric",
+    month: "short",
+    year: thisYear ? undefined : "numeric",
+  }).format(new Date(instant));
+}
+
 /** "Tue 3 Nov, 01:00-02:00", or with both dates when the session ends on another studio day. */
 export function formatRange(start: number, end: number, timeZone: string, locale: string): string {
   const date = dateFormat(start, timeZone, locale);

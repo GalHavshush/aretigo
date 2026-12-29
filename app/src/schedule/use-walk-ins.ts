@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/api/client";
 
@@ -25,7 +26,15 @@ export function useWalkIns() {
     if (data) setWalkIns(data);
   }, []);
 
+  // Coming back to the screen (from a timeline, where the group can change) shows what is now true; the first focus is the load below.
+  const opened = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (opened.current) void reload();
+    }, [reload]),
+  );
   useEffect(() => {
+    opened.current = true;
     let current = true;
     void fetchWalkIns().then((data) => current && data && setWalkIns(data));
     return () => {

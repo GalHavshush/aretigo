@@ -3,7 +3,7 @@ import { makeTranslator } from "@/i18n/translate";
 import { canRemove, personMessage, personOutcome } from "./person";
 import type { Member } from "./people";
 
-const nina: Member = { user_id: "u1", participant_id: "p1", name: "Nina", role: "coach", email: "nina@example.com" };
+const nina: Member = { user_id: "u1", participant_id: "p1", name: "Nina", role: "coach", email: "nina@example.com", group_id: "g1", last_visit: null };
 
 test("an owner can remove anyone but themselves", () => {
   expect(canRemove(nina, "someone-else")).toBe(true);

@@ -2,6 +2,7 @@
 someone (step 52b) and leaving (step 56)."""
 
 import uuid
+from datetime import datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response
@@ -9,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import exists, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.attendance import CoachCtx
+from app.attendance import CoachCtx, last_visits
 from app.class_types import OwnerCtx
 from app.db import get_session
 from app.deletion import erase_from_studio, teaches_upcoming_classes
@@ -25,6 +26,8 @@ class MemberOut(BaseModel):
     name: str
     role: str
     email: str | None  # owners only: a coach needs a name to find someone, not their address
+    group_id: uuid.UUID | None
+    last_visit: datetime | None  # the start of the latest class they came to
 
 
 class RoleIn(BaseModel):
@@ -34,13 +37,23 @@ class RoleIn(BaseModel):
 async def member_rows(
     session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID | None = None
 ) -> list[tuple]:
+    visits = last_visits(tenant_id)
     query = (
-        select(User.id, Participant.id, User.name, Membership.role, User.email)
+        select(
+            User.id,
+            Participant.id,
+            User.name,
+            Membership.role,
+            User.email,
+            Participant.group_id,
+            visits.c.last_visit,
+        )
         .join(Membership, Membership.user_id == User.id)
         .outerjoin(
             Participant,
             (Participant.user_id == User.id) & (Participant.tenant_id == Membership.tenant_id),
         )
+        .outerjoin(visits, visits.c.participant_id == Participant.id)
         .where(Membership.tenant_id == tenant_id)
         .order_by(User.name, User.id)  # id: a stable order for equal names
     )
@@ -50,13 +63,15 @@ async def member_rows(
 
 
 def member_out(row: tuple, show_email: bool) -> MemberOut:
-    user_id, participant_id, name, role, email = row
+    user_id, participant_id, name, role, email, group_id, last_visit = row
     return MemberOut(
         user_id=user_id,
         participant_id=participant_id,
         name=name,
         role=role,
         email=email if show_email else None,
+        group_id=group_id,
+        last_visit=last_visit,
     )
 
 
@@ -65,7 +80,8 @@ async def list_members(
     ctx: CoachCtx, session: Annotated[AsyncSession, Depends(get_session)]
 ) -> list[MemberOut]:
     """Everyone with a role in the studio named by `X-Tenant-Id`, by name. Coaches and owners
-    (a member gets `403 insufficient_role`). Only an owner sees the emails."""
+    (a member gets `403 insufficient_role`). Only an owner sees the emails.
+    `last_visit` is the start of the latest class they were marked as having come to, or null."""
     rows = await member_rows(session, ctx.tenant_id)
     return [member_out(row, show_email=ctx.role == "owner") for row in rows]
 
