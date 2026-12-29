@@ -16,6 +16,7 @@ import { leaveOutcome, type LeaveOutcome } from "./leave-studio";
 import { profileOutcome, type ProfileOutcome } from "./profile";
 import { studioOutcome, type StudioChange, type StudioOutcome } from "@/studio/details";
 import { clearTenantId, loadTenantId, saveTenantId } from "./tenant-id";
+import { useLanguage } from "@/i18n/use-language";
 import { forgetThisPhone, unregisterThisPhone } from "@/push/device";
 import { clearTokens, loadTokens, saveTokens } from "./tokens";
 
@@ -108,6 +109,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>("loading");
   const [user, setUser] = useState<Me | null>(null);
   const [studio, setStudio] = useState<Studio | null>(null);
+  const { language, loaded: languageLoaded } = useLanguage();
 
   // Right after we know who the user is: a single membership is chosen for them, otherwise the
   // studio used last time is picked again if they still belong to it. Failing that, the picker.
@@ -163,6 +165,20 @@ export function SessionProvider({ children }: { children: ReactNode }) {
       cancelled = true;
     };
   }, [enterStudioAutomatically]);
+
+  // The account's language (what emails and pushes are written in) follows the app's. Comparing the
+  // two, rather than calling from the language setting, also covers a login and the restart that a
+  // change of direction needs. A failure is silent: the next start compares again.
+  const outdated = status === "signedIn" && languageLoaded && user !== null && user.locale !== language;
+  useEffect(() => {
+    if (!outdated) return;
+    api
+      .PATCH("/me", { body: { locale: language } })
+      .then(({ data }) => {
+        if (data) setUser((u) => (u?.id === data.id ? { ...u, locale: data.locale } : u));
+      })
+      .catch(() => {});
+  }, [outdated, language]);
 
   const signInWithTokens = useCallback(async (access: string, refresh: string): Promise<SignInResult> => {
     try {

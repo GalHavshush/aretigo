@@ -1,4 +1,4 @@
-"""Changing your own name and password (step 58a)."""
+"""Changing your own name and password (step 58a), and language (step 83)."""
 
 import asyncio
 
@@ -59,6 +59,65 @@ async def test_a_bad_name_is_refused(client, user, name):
 
 async def test_changing_the_name_needs_a_login(client):
     assert (await client.patch("/me", json={"name": "X"})).status_code == 401
+
+
+# --- language ---
+
+
+async def saved(db_session, user_id) -> tuple[str, str]:
+    row = await db_session.execute(select(User.name, User.locale).where(User.id == user_id))
+    return tuple(row.one())
+
+
+async def test_the_language_changes_for_this_person_only(client, db_session, two_tenants, user):
+    others = select(User.locale).where(User.id != user.id)
+    name = user.name
+
+    response = await client.patch("/me", json={"locale": "he"}, headers=bearer(user.id))
+
+    assert (response.status_code, response.json()["locale"]) == (200, "he")
+    assert await saved(db_session, user.id) == (name, "he")
+    assert set(await db_session.scalars(others)) == {"en"}
+
+
+async def test_a_change_of_name_keeps_the_language_and_both_can_change_at_once(
+    client, db_session, user
+):
+    await client.patch("/me", json={"name": "Dana", "locale": "he"}, headers=bearer(user.id))
+    assert await saved(db_session, user.id) == ("Dana", "he")
+
+    await client.patch("/me", json={"name": "Noa"}, headers=bearer(user.id))
+    assert await saved(db_session, user.id) == ("Noa", "he")
+
+
+@pytest.mark.parametrize("bad", [{"locale": x} for x in ("fr", "HE", "", None)] + [{"name": None}])
+async def test_an_unsupported_language_or_a_null_changes_nothing(client, db_session, user, bad):
+    before = await saved(db_session, user.id)
+
+    # The good field beside the bad one must not be saved either.
+    response = await client.patch(
+        "/me", json={"name": "Dana", "locale": "he"} | bad, headers=bearer(user.id)
+    )
+
+    assert response.status_code == 422
+    assert await saved(db_session, user.id) == before
+
+
+async def test_an_empty_change_is_fine_and_changes_nothing(client, db_session, user):
+    before = await saved(db_session, user.id)
+
+    response = await client.patch("/me", json={}, headers=bearer(user.id))
+
+    assert response.status_code == 200
+    assert await saved(db_session, user.id) == before
+
+
+async def test_the_next_email_is_in_the_new_language(client, user, mailer):
+    await client.patch("/me", json={"locale": "he"}, headers=bearer(user.id))
+
+    await client.post("/auth/password-reset/request", json={"email": user.email})
+
+    assert "איפוס" in mailer.sent[0].subject
 
 
 # --- password ---
