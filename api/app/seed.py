@@ -17,7 +17,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.db import get_engine
-from app.groups import STARTER_GROUP
+from app.groups import STARTER_GROUPS
 from app.models import ClassSeries, ClassType, Group, Membership, Participant, Tenant, User
 from app.security import hash_password
 from app.series import generate_sessions
@@ -73,7 +73,7 @@ async def _seed_studio(
     tenant_id = await session.scalar(select(Tenant.id).where(Tenant.slug == tenant["slug"]))
     # A studio always has a group (every person needs one); only the first run adds the starter.
     if not await session.scalar(select(Group.id).where(Group.tenant_id == tenant_id).limit(1)):
-        session.add(Group(tenant_id=tenant_id, name=STARTER_GROUP))
+        session.add(Group(tenant_id=tenant_id, name=STARTER_GROUPS["en"]))
     rows = await session.execute(
         select(User.email, User.id).where(User.email.in_([email for email, _, _ in people]))
     )

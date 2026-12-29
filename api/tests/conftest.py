@@ -242,6 +242,9 @@ def wait_for_lock_wait():
                 waiting = await conn.scalar(
                     text("SELECT count(*) FROM pg_stat_activity WHERE wait_event_type = 'Lock'")
                 )
+                # Postgres answers pg_stat_activity from a snapshot it keeps for the whole transaction,
+                # so end it: otherwise every later poll repeats what the first one saw.
+                await conn.rollback()
                 if waiting:
                     return
                 if request is not None and request.done():

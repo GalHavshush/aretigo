@@ -57,7 +57,7 @@ class TenantIn(BaseModel):
     report_summary_visibility: Literal["attendees", "everyone"] | None = None
 
 
-def _is_iana(name: str) -> bool:
+def is_iana(name: str) -> bool:
     try:
         ZoneInfo(name)
     except (KeyError, ValueError, OSError):  # unknown name, "../x", a directory, an empty string
@@ -103,7 +103,7 @@ async def update_tenant(
     # The row is locked so two owners saving at once take turns instead of overwriting each other.
     row = await session.scalar(select(Tenant).where(Tenant.id == ctx.tenant_id).with_for_update())
     if body.timezone is not None:
-        if not _is_iana(body.timezone):
+        if not is_iana(body.timezone):
             raise HTTPException(status_code=422, detail="invalid_timezone")
         row.timezone = body.timezone
     if body.modules is not None:

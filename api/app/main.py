@@ -26,6 +26,7 @@ from app.reports import router as reports_router
 from app.series import router as series_router
 from app.sessions import router as sessions_router
 from app.staff import router as staff_router
+from app.studios import router as studios_router
 from app.tenant import router as tenant_router
 from app.timeline import router as timeline_router
 
@@ -33,6 +34,7 @@ app = FastAPI(title="Aretigo API")
 app.include_router(auth_router)  # getting a token: login
 app.include_router(me_router)  # the logged-in user's own data
 app.include_router(push_tokens_router)  # the phone's Expo push token
+app.include_router(studios_router)  # opening a new studio, with its owner's account
 app.include_router(tenant_router)  # the active studio's settings (enabled modules)
 app.include_router(class_types_router)  # what a studio offers (BJJ, Pilates...)
 app.include_router(groups_router)  # who the studio's people and classes are for (Kids, Adults...)

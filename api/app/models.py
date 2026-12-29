@@ -81,8 +81,9 @@ class Membership(Base):
     tenant_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("tenants.id"))
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     role: Mapped[str]
-    # The privacy policy this person accepted when they joined through an invitation (step 55): when,
-    # and which version of the text. NULL = joined before consent was recorded (the seed, older invites).
+    # The privacy policy this person accepted when they joined through an invitation (step 55)
+    # or opened the studio (step 84a): when, and which version of the text. NULL = joined before consent
+    # was recorded (the seed, older invites).
     consented_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     consent_version: Mapped[str | None]
 

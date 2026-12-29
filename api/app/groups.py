@@ -17,8 +17,8 @@ router = APIRouter(prefix="/groups", tags=["groups"])
 # Only owners change groups; anyone in the studio can read them (the app shows them as tags).
 OwnerCtx = Annotated[TenantContext, Depends(require_role("owner"))]
 
-# The group every studio starts with, and every person starts in (step 72).
-STARTER_GROUP = "Adults"
+# The group every studio starts with, in the studio's language (step 72).
+STARTER_GROUPS = {"en": "Adults", "he": "מבוגרים"}
 
 Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), NoNul]
 
