@@ -1,15 +1,22 @@
 import asyncio
+import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+import pytest
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth import lock_user
 from app.models import (
+    Base,
     ClassReport,
     ClassSession,
     ClassType,
+    EmailChange,
+    Group,
+    Invite,
+    LoginAttempt,
     Membership,
     Participant,
     ParticipantNote,
@@ -18,7 +25,7 @@ from app.models import (
     Tenant,
     User,
 )
-from app.security import hash_password
+from app.security import create_access_token, hash_password, hash_refresh_token
 from app.seed import PILOT_PASSWORD
 
 PASSWORD = "correct horse battery"
@@ -550,6 +557,168 @@ async def test_an_owner_of_another_studio_does_not_block_a_member_elsewhere(
     response = await delete_me(client, access)
 
     assert response.status_code == 204
+
+
+# --- the email address is erased everywhere (step 84) ---
+
+
+async def tables_with(db, address) -> set[str]:
+    """Every table with the address anywhere in a row, whatever the column: a table added later is
+    searched too."""
+    found = set()
+    for table in Base.metadata.sorted_tables:
+        query = text(f'SELECT count(*) FROM "{table.name}" t WHERE strpos(t::text, :address) > 0')
+        if await db.scalar(query, {"address": address}):
+            found.add(table.name)
+    return found
+
+
+async def leave_traces(db, tenant_id, owner_id, user_id, email, tag="") -> None:
+    """Put the address in every table that can hold one: an accepted and a waiting invite, a used
+    email change, a walk-in with the same address, and a failed login."""
+    group_id = await db.scalar(select(Group.id).where(Group.tenant_id == tenant_id).limit(1))
+    soon = datetime.now(UTC) + timedelta(hours=1)
+    db.add_all(
+        Invite(
+            tenant_id=tenant_id,
+            email=email,
+            role="member",
+            group_id=group_id,
+            token_hash=secrets.token_hex(32),
+            expires_at=soon,
+            accepted_at=accepted_at,
+            invited_by=owner_id,
+        )
+        for accepted_at in (datetime.now(UTC), None)
+    )
+    db.add(
+        EmailChange(
+            user_id=user_id,
+            new_email=email,
+            token_hash=secrets.token_hex(32),
+            expires_at=soon,
+            used_at=datetime.now(UTC),
+        )
+    )
+    db.add(Participant(tenant_id=tenant_id, group_id=group_id, name=f"Walk-in{tag}", email=email))
+    db.add(LoginAttempt(email=email, ip="203.0.113.9"))
+    await db.flush()
+
+
+TRACES = {"users", "invites", "email_changes", "participants", "login_attempts"}
+
+
+async def test_no_table_holds_the_address_and_other_peoples_stay(client, two_tenants, db_session):
+    a, b = two_tenants.a, two_tenants.b
+    user_id, email = await with_password(db_session, a, "member")
+    other_email = (await user_row(db_session, b.users["member"])).email
+    access, _ = await login(client, email)
+    await leave_traces(db_session, a.id, a.users["owner"], user_id, email)
+    await leave_traces(db_session, b.id, b.users["owner"], b.users["member"], other_email, " B")
+    assert await tables_with(db_session, email) == TRACES
+
+    assert (await delete_me(client, access)).status_code == 204
+
+    assert await tables_with(db_session, email) == set()
+    assert await tables_with(db_session, other_email) == TRACES
+    # The walk-in is the studio's record: only the address went.
+    assert await db_session.scalar(select(Participant.id).where(Participant.name == "Walk-in"))
+
+
+async def move_to(db, user_id, new_email) -> str:
+    """A waiting email change of this account; returns its token."""
+    token = secrets.token_urlsafe(32)
+    db.add(
+        EmailChange(
+            user_id=user_id,
+            new_email=new_email,
+            token_hash=hash_refresh_token(token),
+            expires_at=datetime.now(UTC) + timedelta(hours=1),
+        )
+    )
+    await db.flush()
+    return token
+
+
+async def test_an_address_the_account_had_before_is_erased_too(client, two_tenants, db_session):
+    a = two_tenants.a
+    user_id, first = await with_password(db_session, a, "member")
+    group_id = await db_session.scalar(select(Group.id).where(Group.tenant_id == a.id))
+    db_session.add(
+        Invite(
+            tenant_id=a.id,
+            email=first,
+            role="member",
+            group_id=group_id,
+            token_hash=secrets.token_hex(32),
+            expires_at=datetime.now(UTC),
+            accepted_at=datetime.now(UTC),
+            invited_by=a.users["owner"],
+        )
+    )
+    second, third = "second@example.com", "third@example.com"
+    for address in (second, third):
+        token = await move_to(db_session, user_id, address)
+        response = await client.post("/me/email/confirm", json={"token": token})
+        assert response.status_code == 204
+    access, _ = await login(client, third)
+
+    assert (await delete_me(client, access)).status_code == 204
+
+    for address in (first, second, third):
+        assert await tables_with(db_session, address) == set(), address
+
+
+async def test_a_refused_deletion_erases_nothing(real_client, committed_engine):
+    email = "owner@example.com"  # the pilot studio's only owner, and it has members
+    async with AsyncSession(committed_engine) as db:
+        user_id = await db.scalar(select(User.id).where(User.email == email))
+        tenant_id = await db.scalar(
+            select(Membership.tenant_id).where(Membership.user_id == user_id)
+        )
+        await leave_traces(db, tenant_id, user_id, user_id, email)
+        await db.commit()
+
+    response = await delete_me(real_client, create_access_token(user_id), PILOT_PASSWORD)
+
+    assert (response.status_code, response.json()) == (409, {"detail": "transfer_ownership_first"})
+    async with AsyncSession(committed_engine) as db:
+        assert await tables_with(db, email) == TRACES
+
+
+@pytest.mark.parametrize("first", ["confirm", "delete"])
+async def test_an_email_change_confirmed_during_the_deletion_leaves_no_address(
+    real_client, committed_engine, wait_for_lock_wait, first
+):
+    old, new = "member@example.com", "moved@example.com"
+    async with AsyncSession(committed_engine) as db:
+        user_id = await db.scalar(select(User.id).where(User.email == old))
+        token = await move_to(db, user_id, new)
+        if first == "confirm":
+            # Found only if the deletion looks for the address the account has by then.
+            db.add(LoginAttempt(email=new, ip="203.0.113.9"))
+        await db.commit()
+
+    def confirm():
+        return real_client.post("/me/email/confirm", json={"token": token})
+
+    def delete():
+        return delete_me(real_client, create_access_token(user_id), PILOT_PASSWORD)
+
+    calls = (confirm, delete) if first == "confirm" else (delete, confirm)
+    async with AsyncSession(committed_engine) as holder:
+        await lock_user(holder, user_id)  # keeps the first one half done while the second starts
+        one = asyncio.create_task(calls[0]())
+        await wait_for_lock_wait(committed_engine, request=one)
+        two = asyncio.create_task(calls[1]())
+        await asyncio.sleep(1)  # long enough for the second to reach its own lock
+        assert not one.done() and not two.done()
+    codes = [r.status_code for r in await asyncio.wait_for(asyncio.gather(one, two), timeout=15)]
+
+    # The link is either used before the deletion or gone after it; never a deadlock (a 500).
+    assert codes == ([204, 204] if first == "confirm" else [204, 404])
+    async with AsyncSession(committed_engine) as db:
+        assert await tables_with(db, old) == await tables_with(db, new) == set()
 
 
 # --- a refresh in flight cannot outlive the deletion ---

@@ -492,7 +492,8 @@ class Invite(Base):
     """An owner's invitation for one email to join one studio in one role and group (step 81).
     Only the SHA-256 hash of the one-time token is stored; the token itself exists only in the
     email. A studio has at most one pending (not yet accepted) invite per email: inviting again
-    replaces it, so the old link stops working. Accepted invites stay as a record."""
+    replaces it, so the old link stops working. Accepted invites stay as a record, until the person
+    changes their email or deletes their account."""
 
     __tablename__ = "invites"
     __table_args__ = (
@@ -567,7 +568,7 @@ class EmailChange(Base):
     """A one-time link, mailed to a NEW address, that proves the person owns it before their
     account's email changes (step 58b). Same shape as `PasswordReset`: only the SHA-256 hash of the
     token is stored, a user has at most one pending (unused) change and asking again replaces it,
-    and used rows stay as a record."""
+    and used rows stay as a record, until the account is deleted."""
 
     __tablename__ = "email_changes"
     __table_args__ = (
