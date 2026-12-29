@@ -103,3 +103,7 @@ export function coachAttendance(sessions: ScheduledSession[], counts: Record<str
   }
   return new Map([...by].map(([id, r]) => [id, { didntShow: r.didntShow, rate: attendanceRate(r.came, r.didntShow) }]));
 }
+
+/** What a studio with an empty week needs next: its first class type, then a class; null once it has both. */
+export const firstStep = (classTypes: number, classesThisWeek: number): "type" | "class" | null =>
+  classTypes === 0 ? "type" : classesThisWeek === 0 ? "class" : null;

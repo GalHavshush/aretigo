@@ -6,9 +6,9 @@ import { acceptMessage, canAccept, sameEmail, type AcceptFailure } from "@/auth/
 import { acceptInvite, previewInvite, type PreviewResult } from "@/auth/invite-link";
 import { roleLabel } from "@/auth/role";
 import { useSession } from "@/auth/session";
-import { openPage, useLegal } from "@/auth/use-legal";
-import { Checkbox } from "@/components/checkbox";
+import { useLegal } from "@/auth/use-legal";
 import { Button } from "@/components/button";
+import { LegalConsent } from "@/components/legal-consent";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
@@ -152,17 +152,7 @@ function InviteScreen({ token }: { token?: string }) {
             {repeat !== "" && password !== repeat && <Text color="danger">{t("reset.noMatch")}</Text>}
           </>
         )}
-        <Checkbox checked={agreed} onChange={setAgreed} disabled={busy} label={t("invitePage.agree")} />
-        {legal && (
-          <View style={styles.links}>
-            <Text accessibilityRole="link" variant="label" color="primary" onPress={() => openPage(legal.terms_url)}>
-              {t("legal.terms")}
-            </Text>
-            <Text accessibilityRole="link" variant="label" color="primary" onPress={() => openPage(legal.privacy_url)}>
-              {t("legal.privacy")}
-            </Text>
-          </View>
-        )}
+        <LegalConsent legal={legal} agreed={agreed} onChange={setAgreed} disabled={busy} />
         {failure && (
           <Text color="danger" accessibilityRole="alert">
             {acceptMessage(t, failure)}
@@ -194,5 +184,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   body: { padding: space.xl, gap: space.md },
   form: { gap: space.md },
-  links: { gap: space.xs, paddingStart: 26 + space.md },
 });

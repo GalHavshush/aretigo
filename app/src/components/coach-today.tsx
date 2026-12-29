@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession, type Studio } from "@/auth/session";
 import { Button } from "@/components/button";
+import { FirstSteps } from "@/components/first-steps";
 import { HomeHeader } from "@/components/home-header";
 import { HomeSection } from "@/components/home-section";
 import { MemberSections } from "@/components/member-sections";
@@ -18,6 +19,7 @@ import { useT } from "@/i18n/use-language";
 import { minutesUntil, REPORTS_ON_TODAY, splitToday, todaysClasses } from "@/schedule/coach-today";
 import { addDays, formatTime, startOfDay } from "@/schedule/time";
 import { happened } from "@/schedule/attendance-counts";
+import { firstStep } from "@/schedule/owner-home";
 import { useAttendanceCounts } from "@/schedule/use-attendance-counts";
 import { useNow } from "@/schedule/use-now";
 import { useSchedule, type ScheduledSession } from "@/schedule/use-schedule";
@@ -53,6 +55,11 @@ export function CoachToday() {
   const zone = studio.timezone;
   const [refreshTick, setRefreshTick] = useState(0);
   const owner = studio.role === "owner";
+  // Before the first class type there is nothing to sum up: an owner's Home is only the first steps.
+  const step =
+    owner && schedule.status === "ready"
+      ? firstStep(Object.keys(schedule.classTypeNames).length, schedule.sessions.length)
+      : null;
 
   const { next, later } = useMemo(
     () => splitToday(todaysClasses(schedule.sessions, user?.id ?? "", now, zone), now),
@@ -116,7 +123,8 @@ export function CoachToday() {
             <Button variant="link" title={t("common.tryAgain")} onPress={schedule.refresh} />
           </View>
         )}
-        {owner && (
+        {step && <FirstSteps step={step} />}
+        {owner && step !== "type" && (
           <>
             <OwnerSections schedule={schedule} now={now} refreshTick={refreshTick} />
             {next && <Layer label={t("home.asCoach")} />}
@@ -165,7 +173,7 @@ export function CoachToday() {
             <ReportsToWrite limit={REPORTS_ON_TODAY} />
           </HomeSection>
         )}
-        {studio.participantId && (
+        {studio.participantId && step !== "type" && (
           <>
             <Layer label={t("home.asMember")} />
             <MemberSections schedule={schedule} now={now} refreshTick={refreshTick} showNothing={false} />
