@@ -1,6 +1,7 @@
 import { ScrollView, StyleSheet, View } from "react-native";
 
 import { ChoiceChip } from "@/components/choice-chip";
+import { Directed } from "@/components/directed";
 import { Stepper } from "@/components/stepper";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
@@ -79,7 +80,7 @@ export function SessionFields({
 
       <View style={styles.group}>
         <Text variant="eyebrow">{t("newSession.start")}</Text>
-        <View style={styles.time}>
+        <Directed style={styles.time}>
           <Stepper
             value={two(form.hour)}
             onUp={() => change({ hour: wrap(form.hour, 1, 24) })}
@@ -100,7 +101,7 @@ export function SessionFields({
               {was}
             </Text>
           )}
-        </View>
+        </Directed>
       </View>
 
       <View style={styles.group}>
@@ -141,6 +142,6 @@ const styles = StyleSheet.create({
   wrap: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
   chips: { flexDirection: "row", gap: space.sm },
   // a time reads hours then minutes, left to right, in every language
-  time: { direction: "ltr", flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
+  time: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: space.md },
   was: { textDecorationLine: "line-through" },
 });

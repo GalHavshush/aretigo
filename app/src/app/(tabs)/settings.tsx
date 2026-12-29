@@ -1,6 +1,6 @@
 import { useRouter } from "expo-router";
 import { useState } from "react";
-import { ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { roleLabel } from "@/auth/role";
@@ -9,12 +9,14 @@ import { openPage, useLegal } from "@/auth/use-legal";
 import { ChoiceSheet } from "@/components/choice-sheet";
 import { DeleteAccountSheet } from "@/components/delete-account-sheet";
 import { leaveMessage } from "@/auth/leave-studio";
+import { Directed } from "@/components/directed";
 import { ListGroup, ListRow } from "@/components/list-group";
 import { Logo } from "@/components/logo";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { Segmented } from "@/components/segmented";
 import { StudioMark } from "@/components/studio-badge";
+import { Switch } from "@/components/switch";
 import { TAB_BAR_SPACE } from "@/components/tab-bar";
 import { Text } from "@/components/text";
 import { confirm } from "@/confirm";
@@ -134,7 +136,6 @@ export default function Settings() {
                   accessibilityLabel={t("push.settings")}
                   value={push.on}
                   onValueChange={(v) => void push.toggle(v)}
-                  trackColor={{ false: colors.border, true: colors.primary }}
                 />
               }
             />
@@ -146,7 +147,6 @@ export default function Settings() {
                 accessibilityLabel={t("settings.mondayStart")}
                 value={mondayStart}
                 onValueChange={setMondayStart}
-                trackColor={{ false: colors.border, true: colors.primary }}
               />
             }
           />
@@ -166,12 +166,12 @@ export default function Settings() {
           <ListRow label={t("delete.link")} danger plain onPress={() => setDeleting(true)} />
         </ListGroup>
 
-        <View style={styles.powered}>
+        <Directed style={styles.powered}>
           <Logo size={24} />
           <Text variant="caption" color="textMuted">
             {t("settings.poweredBy")}
           </Text>
-        </View>
+        </Directed>
         <Text variant="caption" color="textMuted" style={styles.slogan}>
           {t("brand.slogan")}
         </Text>
@@ -241,6 +241,6 @@ const styles = StyleSheet.create({
   who: { flex: 1 },
   segmented: { minWidth: 190 }, // grows when a language needs more room (Hebrew "אוטומטי" wrapped at a fixed 190)
   // the brand line looks the same in every language: logo first on the left, whatever the reading direction
-  powered: { direction: "ltr", flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, marginTop: space.lg },
+  powered: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: space.sm, marginTop: space.lg },
   slogan: { textAlign: "center" },
 });

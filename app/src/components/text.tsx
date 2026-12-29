@@ -1,6 +1,6 @@
-import { Text as RNText, type TextProps } from "react-native";
+import { Platform, Text as RNText, type TextProps } from "react-native";
 
-import { isRtlNow } from "@/i18n/direction";
+import { alignTo, isRtlNow } from "@/i18n/direction";
 import { textDirection } from "@/i18n/translate";
 import { useT } from "@/i18n/use-language";
 import { familyFor, fontLanguage, letterSpacingFor, lineHeightFor } from "@/theme/fonts";
@@ -20,7 +20,8 @@ export function Text({ variant = "body", color = "text", content = false, style,
   const face = fontLanguage(language, text); // English text keeps the English font in the Hebrew app
   const family = familyFor(look.fontFamily, face, variant === "time" || variant === "figure");
   const lineHeight = lineHeightFor(look.fontSize, look.lineHeight, face);
-  // physical alignment by the text's own direction; React Native swaps left and right in a right-to-left layout
   const own = content && text !== null ? textDirection(text) : null;
-  return <RNText {...rest} style={[look, { color: colors[color], fontFamily: family, lineHeight, letterSpacing: letterSpacingFor(look.letterSpacing, face), writingDirection: own ?? "auto", ...(own && { textAlign: (own === "ltr") === isRtlNow() ? "right" : "left" }) }, style]} />;
+  // A browser lines every text up by its own first letter unless told otherwise; a phone follows the app.
+  const side = own ?? (Platform.OS === "web" ? (isRtlNow() ? "rtl" : "ltr") : null);
+  return <RNText {...rest} style={[look, { color: colors[color], fontFamily: family, lineHeight, letterSpacing: letterSpacingFor(look.letterSpacing, face), writingDirection: own ?? "auto", ...(side && { textAlign: alignTo(side) }) }, style]} />;
 }

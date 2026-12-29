@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession, type Studio } from "@/auth/session";
@@ -9,6 +9,7 @@ import { ChoiceChip } from "@/components/choice-chip";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { SessionFields } from "@/components/session-fields";
+import { Switch } from "@/components/switch";
 import { Text } from "@/components/text";
 import { UntilRow } from "@/components/until-row";
 import { goBack } from "@/go-back";
@@ -167,7 +168,6 @@ export default function NewSessionScreen() {
                   value={weekly}
                   onValueChange={setWeekly}
                   disabled={busy}
-                  trackColor={{ false: colors.border, true: colors.primary }}
                 />
               </View>
             )}

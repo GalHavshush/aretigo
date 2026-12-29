@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Keyboard, KeyboardAvoidingView, Platform, StyleSheet, View } from "react-native";
 
 import { Button } from "@/components/button";
+import { Directed } from "@/components/directed";
 import { Hero, Screen, Sheet } from "@/components/screen";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
@@ -72,11 +73,11 @@ export default function Login() {
           </Text>
           {/* the brand line sits on the left in every language, clear of the figure's raised arm */}
           {!keyboardOpen && (
-            <View style={{ direction: "ltr", alignSelf: "stretch", marginTop: -titleExtra }}>
+            <Directed style={{ alignSelf: "stretch", alignItems: "flex-start", marginTop: -titleExtra }}>
               <Text variant="eyebrow" color="onAccent">
                 {t("brand.slogan")}
               </Text>
-            </View>
+            </Directed>
           )}
         </Hero>
         <Sheet keyboardOpen={keyboardOpen}>

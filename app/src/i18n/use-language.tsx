@@ -1,7 +1,10 @@
 import { getLocales } from "expo-localization";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { Platform } from "react-native";
 
-import { matchDirection } from "./direction";
+import { Directed } from "@/components/directed";
+
+import { matchDirection, startPage } from "./direction";
 import { loadChoice, saveChoice } from "./language";
 import { isRtl, makeTranslator, type Language, type Translator } from "./translate";
 
@@ -21,7 +24,10 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     loadChoice(getLocales().map((l) => l.languageCode))
-      .then(setState)
+      .then((choice) => {
+        startPage(choice, isRtl(choice));
+        setState(choice);
+      })
       .finally(() => setLoaded(true));
   }, []);
 
@@ -36,7 +42,18 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   }, [loaded, language]);
 
   const value = useMemo(() => ({ language, t: makeTranslator(language), loaded, setLanguage }), [language, loaded, setLanguage]);
-  return <Context.Provider value={value}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={value}>
+      {/* The page's `dir` turns the rows round; this one also tells react-native-web which side `start` is. */}
+      {Platform.OS === "web" ? (
+        <Directed direction={isRtl(language) ? "rtl" : "ltr"} style={{ flex: 1 }}>
+          {children}
+        </Directed>
+      ) : (
+        children
+      )}
+    </Context.Provider>
+  );
 }
 
 export function useLanguage(): Value {

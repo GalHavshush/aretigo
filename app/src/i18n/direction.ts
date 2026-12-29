@@ -1,12 +1,24 @@
 import { reloadAppAsync } from "expo";
-import { I18nManager } from "react-native";
+import { I18nManager, Platform } from "react-native";
 
 import { preferences } from "@/storage";
 
 const KEY = "app.direction-tried";
 
-/** The direction the app started with. In a browser `isRTL` is not there, which is left to right. */
-export const isRtlNow = (): boolean => I18nManager.isRTL ?? false;
+/** The direction the app started with. A browser keeps it on the page. */
+export const isRtlNow = (): boolean =>
+  Platform.OS === "web" ? document.documentElement.dir === "rtl" : I18nManager.isRTL;
+
+/** Called once the language is known and before anything is drawn. A phone already knows its direction by then. */
+export function startPage(language: string, rtl: boolean) {
+  if (Platform.OS !== "web") return;
+  document.documentElement.lang = language;
+  document.documentElement.dir = rtl ? "rtl" : "ltr";
+}
+
+/** The `textAlign` for the side where `direction` starts: React Native swaps left and right in a right-to-left layout, a browser does not. */
+export const alignTo = (direction: "ltr" | "rtl"): "left" | "right" =>
+  (direction === "ltr") === (Platform.OS === "web" || !isRtlNow()) ? "left" : "right";
 
 /**
  * React Native reads the layout direction only when the app starts. If the language needs the other
@@ -16,6 +28,10 @@ export const isRtlNow = (): boolean => I18nManager.isRTL ?? false;
  */
 export async function matchDirection(rtl: boolean): Promise<boolean> {
   if (isRtlNow() === rtl) return false;
+  if (Platform.OS === "web") {
+    void reloadAppAsync(); // `startPage` sets the direction, so it always matches after this
+    return true;
+  }
   if ((await preferences.get(KEY)) === String(rtl)) return false;
   await preferences.set(KEY, String(rtl));
   I18nManager.allowRTL(rtl);

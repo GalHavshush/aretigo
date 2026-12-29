@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, Switch, View } from "react-native";
+import { KeyboardAvoidingView, Modal, Platform, Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
+import { Switch } from "@/components/switch";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { confirm } from "@/confirm";
@@ -79,7 +80,6 @@ export function StandaloneNoteSheet({ name, note, readOnly, onSave, onDelete, on
               value={shared}
               onValueChange={setShared}
               disabled={readOnly || busy}
-              trackColor={{ false: colors.border, true: colors.primary }}
             />
           </View>
           {message && (

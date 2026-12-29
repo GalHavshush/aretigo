@@ -23,11 +23,12 @@ export default function TabsLayout() {
 
   // "/" is the schedule; everyone's first page is Home, so they are sent there once when the tabs open.
   const hasHome = !!studio;
+  const staff = !!studio && isStaff(studio.role);
   useEffect(() => {
     if (!hasHome || landed.current) return;
     landed.current = true;
-    if (!STAY.includes(pathname)) router.navigate("/home");
-  }, [hasHome, router, pathname]);
+    if (!STAY.includes(pathname) || (pathname === "/reports" && !staff)) router.navigate("/home");
+  }, [hasHome, staff, router, pathname]);
 
   return (
     <Tabs
@@ -37,7 +38,9 @@ export default function TabsLayout() {
       {/* Home is everyone's first page: member, coach and owner each see their own layers. */}
       <Tabs.Screen name="home" options={{ title: t("tabs.home"), href: hasHome ? undefined : null }} />
       <Tabs.Screen name="index" options={{ title: t("tabs.schedule") }} />
-      <Tabs.Screen name="reports" options={{ title: t("tabs.reports"), href: studio && isStaff(studio.role) ? undefined : null }} />
+      <Tabs.Protected guard={staff}>
+        <Tabs.Screen name="reports" options={{ title: t("tabs.reports") }} />
+      </Tabs.Protected>
       {/* Anyone with a participant has a timeline of their own, staff included. */}
       <Tabs.Screen name="timeline" options={{ title: t("tabs.timeline"), href: studio?.participantId ? undefined : null }} />
       <Tabs.Screen name="settings" options={{ title: t("tabs.settings") }} />
