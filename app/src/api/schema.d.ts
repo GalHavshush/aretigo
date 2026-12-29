@@ -522,10 +522,13 @@ export interface paths {
         head?: never;
         /**
          * Update Me
-         * @description Change the logged-in user's own name. Returns the profile as `GET /me` does.
+         * @description Change the logged-in user's own name, language, or both. Returns the profile as `GET /me`
+         *     does.
          *
          *     Only the account's name changes. The name each studio recorded for them (their participant)
          *     stays, so notes and timelines read the same as before. A blank or over-long name is `422`.
+         *     `locale` is the language of the emails and notifications sent to them from now on: `en` or `he`,
+         *     anything else is `422`.
          */
         patch: operations["update_me_me_patch"];
         trace?: never;
@@ -1853,10 +1856,15 @@ export interface components {
             /** Studio Name */
             studio_name: string;
         };
-        /** ProfileIn */
+        /**
+         * ProfileIn
+         * @description A field that is left out stays unchanged; neither can be null.
+         */
         ProfileIn: {
+            /** Locale */
+            locale?: ("en" | "he") | null;
             /** Name */
-            name: string;
+            name?: string | null;
         };
         /** PushTokenIn */
         PushTokenIn: {

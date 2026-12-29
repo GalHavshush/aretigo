@@ -1,10 +1,10 @@
 import uuid
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, StringConstraints, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -86,21 +86,38 @@ class DeleteAccountRequest(BaseModel):
 
 
 class ProfileIn(BaseModel):
-    name: Annotated[
-        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), NoNul
-    ]
+    """A field that is left out stays unchanged; neither can be null."""
+
+    name: (
+        Annotated[
+            str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100), NoNul
+        ]
+        | None
+    ) = None
+    locale: Literal["en", "he"] | None = None  # the languages the emails and pushes are written in
+
+    @model_validator(mode="after")
+    def nothing_can_be_cleared(self) -> "ProfileIn":
+        for field in self.model_fields_set:
+            if getattr(self, field) is None:
+                raise ValueError(f"{field} cannot be null")
+        return self
 
 
 @router.patch("/me")
 async def update_me(
     body: ProfileIn, user: CurrentUser, session: Annotated[AsyncSession, Depends(get_session)]
 ) -> MeResponse:
-    """Change the logged-in user's own name. Returns the profile as `GET /me` does.
+    """Change the logged-in user's own name, language, or both. Returns the profile as `GET /me`
+    does.
 
     Only the account's name changes. The name each studio recorded for them (their participant)
     stays, so notes and timelines read the same as before. A blank or over-long name is `422`.
+    `locale` is the language of the emails and notifications sent to them from now on: `en` or `he`,
+    anything else is `422`.
     """
-    user.name = body.name
+    for field, value in body.model_dump(exclude_unset=True).items():
+        setattr(user, field, value)
     # Built before the commit: commit expires `user`, and reading it afterwards would query.
     profile = await me(user, session)
     await session.commit()

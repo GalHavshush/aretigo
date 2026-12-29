@@ -102,6 +102,20 @@ async def test_the_text_is_in_the_recipients_language(client, two_tenants, db_se
     assert "התפנה מקום בשיעור" in row.body
 
 
+async def test_a_push_after_a_language_change_is_in_the_new_language(
+    client, two_tenants, db_session
+):
+    a = two_tenants.a
+    response = await client.patch(
+        "/me", json={"locale": "he"}, headers=two_tenants.headers(a.users["member"], a.id)
+    )
+    assert response.status_code == 200
+
+    await promoted_member(client, two_tenants, db_session)
+
+    assert (await outbox(db_session))[0].title == "יש לך מקום!"
+
+
 async def test_an_unknown_language_gets_english(client, two_tenants, db_session):
     await promoted_member(client, two_tenants, db_session, locale="xx")
 
