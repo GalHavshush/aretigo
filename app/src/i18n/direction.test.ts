@@ -3,7 +3,7 @@ const mockManager = { isRTL: false, allowRTL: jest.fn(), forceRTL: jest.fn() };
 const mockStore: Record<string, string> = {};
 
 jest.mock("expo", () => ({ reloadAppAsync: () => mockReload() }));
-jest.mock("react-native", () => ({ I18nManager: mockManager }));
+jest.mock("react-native", () => ({ I18nManager: mockManager, Platform: { OS: "ios" } }));
 jest.mock("expo-secure-store", () => ({
   getItemAsync: async (k: string) => mockStore[k] ?? null,
   setItemAsync: async (k: string, v: string) => {
@@ -11,7 +11,7 @@ jest.mock("expo-secure-store", () => ({
   },
 }));
 
-const { matchDirection } = require("./direction") as typeof import("./direction");
+const { alignTo, matchDirection } = require("./direction") as typeof import("./direction");
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -45,4 +45,11 @@ test("going back to left to right is a restart too", async () => {
 
   expect(await matchDirection(false)).toBe(true);
   expect(mockManager.forceRTL).toHaveBeenCalledWith(false);
+});
+
+test("a phone swaps left and right by itself in a right-to-left layout", () => {
+  expect([alignTo("ltr"), alignTo("rtl")]).toEqual(["left", "right"]);
+
+  mockManager.isRTL = true;
+  expect([alignTo("ltr"), alignTo("rtl")]).toEqual(["right", "left"]);
 });

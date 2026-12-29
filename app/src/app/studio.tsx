@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Switch, View } from "react-native";
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 
 import { useSession } from "@/auth/session";
 import { Button } from "@/components/button";
@@ -8,6 +8,7 @@ import { HelpSheet } from "@/components/help-sheet";
 import { ListGroup, ListRow } from "@/components/list-group";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
+import { Switch } from "@/components/switch";
 import { Text } from "@/components/text";
 import { TextField } from "@/components/text-field";
 import { useT } from "@/i18n/use-language";
@@ -81,7 +82,6 @@ export default function StudioDetails() {
                   value={booking}
                   disabled={busy}
                   onValueChange={(on) => void save({ modules: withBooking(studio.modules, on) })}
-                  trackColor={{ false: colors.border, true: colors.primary }}
                 />
               }
             />
@@ -94,7 +94,6 @@ export default function StudioDetails() {
                   value={studio.reportSummaryVisibility === "everyone"}
                   disabled={busy}
                   onValueChange={(on) => void save({ report_summary_visibility: on ? "everyone" : "attendees" })}
-                  trackColor={{ false: colors.border, true: colors.primary }}
                 />
               }
             />

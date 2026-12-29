@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="%LANG_ISO_CODE%">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
+    <title>%WEB_TITLE%</title>
+    <style>
+      html,
+      body,
+      #root {
+        height: 100%;
+      }
+      html {
+        color-scheme: light dark;
+        background: light-dark(#e4e0cd, #070f18);
+      }
+      body {
+        margin: 0;
+        overflow: hidden; /* the screens scroll, not the page */
+      }
+      #root {
+        display: flex;
+      }
+      /* The app is made for a phone, so a wide window shows it as a column. The transform makes the
+         body the frame of everything `position: fixed` in it: the app's sheets open inside the column. */
+      @media (min-width: 481px) {
+        body {
+          width: 480px;
+          margin: 0 auto;
+          transform: translateZ(0);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <noscript>You need to enable JavaScript to run this app.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

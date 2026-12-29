@@ -11,8 +11,10 @@ import { Stack, useGlobalSearchParams, usePathname, useRouter } from "expo-route
 import * as SplashScreen from "expo-splash-screen";
 import { useEffect } from "react";
 
+import { isStaff } from "@/auth/role";
 import { CHOOSER, needsChooser } from "@/auth/entry";
 import { SessionProvider, useSession } from "@/auth/session";
+import { CrashScreen } from "@/components/crash-screen";
 import { PushPrompt } from "@/push/push-prompt";
 import { LanguageProvider, useLanguage } from "@/i18n/use-language";
 import { WeekStartProvider, useWeekStart } from "@/schedule/use-week-start";
@@ -61,27 +63,35 @@ function Navigator() {
 
   if (!ready) return null;
 
+  const inStudio = status === "signedIn" && studio !== null;
+
   // A screen whose guard is false does not exist: signing in or out switches the set of screens
   // and the router moves to the one that is left. Every screen draws its own header.
+  // The role guards are for an address typed in a browser. The API checks the role of every request itself.
   return (
     <Stack
       screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}
     >
-      <Stack.Protected guard={status === "signedIn" && studio !== null}>
+      <Stack.Protected guard={inStudio}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="session/[id]" />
+        <Stack.Screen name="session/summary/[id]" />
+        <Stack.Screen name="profile" />
+      </Stack.Protected>
+      <Stack.Protected guard={inStudio && isStaff(studio.role)}>
+        <Stack.Screen name="session/new" />
+        <Stack.Screen name="session/edit/[id]" />
+        <Stack.Screen name="session/report/[id]" />
+        <Stack.Screen name="timeline/[id]" />
+        <Stack.Screen name="people" />
+      </Stack.Protected>
+      <Stack.Protected guard={inStudio && studio.role === "owner"}>
         <Stack.Screen name="class-types/index" />
         <Stack.Screen name="class-types/[id]" />
+        <Stack.Screen name="groups/index" />
         <Stack.Screen name="series/index" />
         <Stack.Screen name="series/[id]" />
         <Stack.Screen name="series/edit/[id]" />
-        <Stack.Screen name="session/new" />
-        <Stack.Screen name="session/[id]" />
-        <Stack.Screen name="session/edit/[id]" />
-        <Stack.Screen name="session/report/[id]" />
-        <Stack.Screen name="session/summary/[id]" />
-        <Stack.Screen name="timeline/[id]" />
-        <Stack.Screen name="people" />
-        <Stack.Screen name="profile" />
         <Stack.Screen name="studio" />
       </Stack.Protected>
       <Stack.Protected guard={status === "signedIn" && studio === null}>
@@ -99,6 +109,9 @@ function Navigator() {
     </Stack>
   );
 }
+
+// The router shows this in place of the whole app when drawing any screen fails.
+export { CrashScreen as ErrorBoundary };
 
 export default function RootLayout() {
   return (
