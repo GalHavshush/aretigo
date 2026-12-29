@@ -3,7 +3,7 @@
 import type { components } from "@/api/schema";
 import type { Translator } from "@/i18n/translate";
 
-export type WalkIn = components["schemas"]["WalkInOut"];
+export type WalkIn = components["schemas"]["WalkInListed"];
 
 const SHAPED_LIKE_AN_ADDRESS = /^\S+@\S+$/;
 
@@ -14,11 +14,10 @@ export const canAddWalkIn = (name: string, email: string, groupId: string | null
 /** An invitation goes to an address, so the button waits for something shaped like one. */
 export const canInviteWalkIn = (email: string) => SHAPED_LIKE_AN_ADDRESS.test(email.trim());
 
-/** A row: the name, a "No app" badge, and for an owner (the only one sent emails) the address or its lack. */
+/** A row: the name and a "No app" badge. */
 export const walkInRow = (t: Translator, w: WalkIn) => ({
   label: w.name,
   value: t("walkIn.noApp"),
-  note: w.email ?? undefined,
 });
 
 export type WalkInOutcome =

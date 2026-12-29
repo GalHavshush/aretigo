@@ -696,6 +696,30 @@
             ],
             "title": "Email"
           },
+          "group_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Group Id"
+          },
+          "last_visit": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Visit"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -727,7 +751,9 @@
           "participant_id",
           "name",
           "role",
-          "email"
+          "email",
+          "group_id",
+          "last_visit"
         ],
         "title": "MemberOut",
         "type": "object"
@@ -2918,6 +2944,56 @@
         "title": "WalkInIn",
         "type": "object"
       },
+      "WalkInListed": {
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "group_id": {
+            "format": "uuid",
+            "title": "Group Id",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "last_visit": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Visit"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "group_id",
+          "email",
+          "last_visit"
+        ],
+        "title": "WalkInListed",
+        "type": "object"
+      },
       "WalkInOut": {
         "properties": {
           "email": {
@@ -4469,7 +4545,7 @@
     },
     "/members": {
       "get": {
-        "description": "Everyone with a role in the studio named by `X-Tenant-Id`, by name. Coaches and owners\n(a member gets `403 insufficient_role`). Only an owner sees the emails.",
+        "description": "Everyone with a role in the studio named by `X-Tenant-Id`, by name. Coaches and owners\n(a member gets `403 insufficient_role`). Only an owner sees the emails.\n`last_visit` is the start of the latest class they were marked as having come to, or null.",
         "operationId": "list_members_members_get",
         "parameters": [
           {
@@ -4854,7 +4930,7 @@
     },
     "/participants/walk-ins": {
       "get": {
-        "description": "The studio's people without an account, by name. Coaches and owners; only an owner sees the\nemails. Someone an owner removed (their row is also without an account) is not a walk-in.",
+        "description": "The studio's people without an account, by name. Coaches and owners; only an owner sees the\nemails. Someone an owner removed (their row is also without an account) is not a walk-in.\n`last_visit` is the start of the latest class they were marked as having come to, or null.",
         "operationId": "list_walk_ins_participants_walk_ins_get",
         "parameters": [
           {
@@ -4880,7 +4956,7 @@
               "application/json": {
                 "schema": {
                   "items": {
-                    "$ref": "#/components/schemas/WalkInOut"
+                    "$ref": "#/components/schemas/WalkInListed"
                   },
                   "title": "Response List Walk Ins Participants Walk Ins Get",
                   "type": "array"

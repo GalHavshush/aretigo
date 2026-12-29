@@ -652,6 +652,7 @@ export interface paths {
          * List Members
          * @description Everyone with a role in the studio named by `X-Tenant-Id`, by name. Coaches and owners
          *     (a member gets `403 insufficient_role`). Only an owner sees the emails.
+         *     `last_visit` is the start of the latest class they were marked as having come to, or null.
          */
         get: operations["list_members_members_get"];
         put?: never;
@@ -793,6 +794,7 @@ export interface paths {
          * List Walk Ins
          * @description The studio's people without an account, by name. Coaches and owners; only an owner sees the
          *     emails. Someone an owner removed (their row is also without an account) is not a walk-in.
+         *     `last_visit` is the start of the latest class they were marked as having come to, or null.
          */
         get: operations["list_walk_ins_participants_walk_ins_get"];
         put?: never;
@@ -1746,6 +1748,10 @@ export interface components {
         MemberOut: {
             /** Email */
             email: string | null;
+            /** Group Id */
+            group_id: string | null;
+            /** Last Visit */
+            last_visit: string | null;
             /** Name */
             name: string;
             /** Participant Id */
@@ -2680,6 +2686,25 @@ export interface components {
              * Format: uuid
              */
             group_id: string;
+            /** Name */
+            name: string;
+        };
+        /** WalkInListed */
+        WalkInListed: {
+            /** Email */
+            email: string | null;
+            /**
+             * Group Id
+             * Format: uuid
+             */
+            group_id: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Last Visit */
+            last_visit: string | null;
             /** Name */
             name: string;
         };
@@ -3877,7 +3902,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["WalkInOut"][];
+                    "application/json": components["schemas"]["WalkInListed"][];
                 };
             };
             /** @description Validation Error */

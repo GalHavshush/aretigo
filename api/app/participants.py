@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.attendance import last_visits
 from app.db import get_session
 from app.deps import TenantContext, TenantCtx, is_staff, require_role
 from app.models import Group, Participant, ParticipantNote, User
@@ -45,6 +46,10 @@ class WalkInOut(BaseModel):
     name: str
     group_id: uuid.UUID
     email: str | None  # owners only: a coach needs a name to find someone, not their address
+
+
+class WalkInListed(WalkInOut):
+    last_visit: datetime | None  # the start of the latest class they came to
 
 
 class EmailIn(BaseModel):
@@ -343,11 +348,14 @@ async def add_walk_in(
 @router.get("/walk-ins")
 async def list_walk_ins(
     ctx: CoachCtx, session: Annotated[AsyncSession, Depends(get_session)]
-) -> list[WalkInOut]:
+) -> list[WalkInListed]:
     """The studio's people without an account, by name. Coaches and owners; only an owner sees the
-    emails. Someone an owner removed (their row is also without an account) is not a walk-in."""
-    rows = await session.scalars(
-        select(Participant)
+    emails. Someone an owner removed (their row is also without an account) is not a walk-in.
+    `last_visit` is the start of the latest class they were marked as having come to, or null."""
+    visits = last_visits(ctx.tenant_id)
+    rows = await session.execute(
+        select(Participant, visits.c.last_visit)
+        .outerjoin(visits, visits.c.participant_id == Participant.id)
         .where(
             Participant.tenant_id == ctx.tenant_id,
             Participant.user_id.is_(None),
@@ -355,7 +363,13 @@ async def list_walk_ins(
         )
         .order_by(Participant.name, Participant.id)
     )
-    return [walk_in_out(row, show_email=ctx.role == "owner") for row in rows]
+    return [
+        WalkInListed(
+            **walk_in_out(person, show_email=ctx.role == "owner").model_dump(),
+            last_visit=last_visit,
+        )
+        for person, last_visit in rows
+    ]
 
 
 @router.put("/{participant_id}/email")

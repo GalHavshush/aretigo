@@ -7,6 +7,7 @@ import pytest
 from sqlalchemy import select
 
 from app.models import Group, Participant
+from tests.test_members import put_visit
 
 
 async def group_of(db_session, studio) -> uuid.UUID:
@@ -96,6 +97,18 @@ async def test_the_list_shows_walk_ins_only_and_emails_to_owners(client, two_ten
     ]  # by name; accounts, removed, other studio out
     assert [p["email"] for p in as_owner] == [None, "zed@example.com"]
     assert [p["email"] for p in as_coach] == [None, None]
+
+
+async def test_the_list_has_the_last_visit_of_a_walk_in(client, two_tenants, db_session):
+    came = (await add(client, two_tenants, db_session, name="Amy")).json()["id"]
+    await add(client, two_tenants, db_session, name="Zed")
+    _, latest = await put_visit(db_session, two_tenants.a, uuid.UUID(came), 3)
+    await put_visit(db_session, two_tenants.a, uuid.UUID(came), 10)
+
+    amy, zed = (await walk_ins(client, two_tenants, "coach")).json()
+
+    assert datetime.fromisoformat(amy["last_visit"]) == latest
+    assert (zed["name"], zed["last_visit"]) == ("Zed", None)
 
 
 async def test_a_walk_in_is_found_by_the_search_without_an_email(client, two_tenants, db_session):

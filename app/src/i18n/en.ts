@@ -149,6 +149,8 @@ export const en = {
   "people.loadError": "Couldn't load the people.",
   "people.search": "Search people",
   "people.noMatch": "No one matches.",
+  "people.lastVisit": "Last visit {date}",
+  "people.noVisits": "No visits yet",
   "people.invite": "Invite someone",
   "people.add": "Add someone",
   "people.addInvite": "Invite by email",

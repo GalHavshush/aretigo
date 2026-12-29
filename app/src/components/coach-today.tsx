@@ -8,6 +8,7 @@ import { Button } from "@/components/button";
 import { FirstSteps } from "@/components/first-steps";
 import { HomeHeader } from "@/components/home-header";
 import { HomeSection } from "@/components/home-section";
+import { ListGroup, ListRow } from "@/components/list-group";
 import { MemberSections } from "@/components/member-sections";
 import { OwnerSections } from "@/components/owner-sections";
 import { NextClassCard, NextUpCard } from "@/components/home-cards";
@@ -126,6 +127,11 @@ export function CoachToday() {
         {step && <FirstSteps step={step} />}
         {owner && step !== "type" && (
           <>
+            {schedule.status !== "loading" && (
+              <ListGroup>
+                <ListRow label={t("settings.people")} onPress={() => router.push("/people")} />
+              </ListGroup>
+            )}
             <OwnerSections schedule={schedule} now={now} refreshTick={refreshTick} />
             {next && <Layer label={t("home.asCoach")} />}
           </>

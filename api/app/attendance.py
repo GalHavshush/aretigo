@@ -6,7 +6,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, StrictBool
-from sqlalchemy import select
+from sqlalchemy import Subquery, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -26,6 +26,23 @@ CHECKIN_OPENS_BEFORE = timedelta(minutes=15)
 # attendance flag unlocks the class summary, so it must not stay editable forever). Staff are not
 # capped: a coach can still correct the record later.
 CHECKIN_CLOSES_AFTER = timedelta(hours=24)
+
+
+def last_visits(tenant_id: uuid.UUID) -> Subquery:
+    """When each participant of the studio last came: `participant_id` and `last_visit`, the start
+    of the latest class where they were marked as having come. An answer of Going is not a visit,
+    and a cancelled class never happened. Someone with no visits has no row here, so outer join it."""
+    return (
+        select(Rsvp.participant_id, func.max(ClassSession.starts_at).label("last_visit"))
+        .join(ClassSession, ClassSession.id == Rsvp.session_id)
+        .where(
+            Rsvp.tenant_id == tenant_id,
+            Rsvp.attended.is_(True),
+            ClassSession.status != "cancelled",
+        )
+        .group_by(Rsvp.participant_id)
+        .subquery()
+    )
 
 
 class AttendanceIn(BaseModel):

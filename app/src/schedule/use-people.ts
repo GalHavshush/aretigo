@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { api } from "@/api/client";
 
@@ -26,7 +27,21 @@ export function usePeople() {
     setState(data ? { status: "ready", people: data } : { status: "error" });
   }, []);
 
+  // Quiet: the list stays while it reloads, and also when the reload fails.
+  const reload = useCallback(async () => {
+    const data = await fetchPeople();
+    if (data) setState({ status: "ready", people: data });
+  }, []);
+
+  // Coming back to the screen (from a timeline, where the group can change) shows what is now true; the first focus is the load below.
+  const opened = useRef(false);
+  useFocusEffect(
+    useCallback(() => {
+      if (opened.current) void reload();
+    }, [reload]),
+  );
   useEffect(() => {
+    opened.current = true;
     let current = true;
     void fetchPeople().then((data) => current && setState(data ? { status: "ready", people: data } : { status: "error" }));
     return () => {
@@ -41,16 +56,13 @@ export function usePeople() {
       try {
         const { error, response } = await call();
         const outcome = response.ok ? "ok" : personOutcome(response.status, (error as { detail?: unknown } | undefined)?.detail);
-        if (outcome === "ok" || outcome === "gone") {
-          const data = await fetchPeople();
-          if (data) setState({ status: "ready", people: data });
-        }
+        if (outcome === "ok" || outcome === "gone") await reload();
         return outcome;
       } catch {
         return "unreachable";
       }
     },
-    [],
+    [reload],
   );
   const path = (id: string) => ({ params: { path: { user_id: id } } });
 
