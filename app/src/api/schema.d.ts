@@ -1405,6 +1405,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/studios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create Studio
+         * @description Open a new studio and an account for its owner. No login; returns login tokens.
+         *
+         *     The studio starts with one group and no optional modules; its slug is made from its name. The
+         *     `legal_version` must be the current one (`422 legal_version_mismatch`), the `timezone` an IANA
+         *     name (`422 invalid_timezone`) and the `password` must follow the password rules
+         *     (`422 password_too_short`, `password_too_long`, `password_needs_lowercase`,
+         *     `password_needs_uppercase`, `password_needs_digit`, `password_needs_symbol`). An email that
+         *     already has an account is `409 email_taken`: opening a second studio is not possible yet.
+         *     Everything is created together or not at all.
+         */
+        post: operations["create_studio_studios_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/tenant": {
         parameters: {
             query?: never;
@@ -2499,6 +2527,29 @@ export interface components {
             id: string;
             /** Shared With Member */
             shared_with_member: boolean;
+        };
+        /** StudioIn */
+        StudioIn: {
+            /**
+             * Email
+             * Format: email
+             */
+            email: string;
+            /** Legal Version */
+            legal_version: string;
+            /**
+             * Locale
+             * @enum {string}
+             */
+            locale: "en" | "he";
+            /** Name */
+            name: string;
+            /** Password */
+            password: string;
+            /** Studio Name */
+            studio_name: string;
+            /** Timezone */
+            timezone: string;
         };
         /** TenantDetail */
         TenantDetail: {
@@ -4821,6 +4872,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StaffOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_studio_studios_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StudioIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TokenResponse"];
                 };
             };
             /** @description Validation Error */

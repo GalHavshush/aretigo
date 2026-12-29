@@ -2551,6 +2551,58 @@
         "title": "StaffTimelineNote",
         "type": "object"
       },
+      "StudioIn": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "legal_version": {
+            "title": "Legal Version",
+            "type": "string"
+          },
+          "locale": {
+            "enum": [
+              "en",
+              "he"
+            ],
+            "title": "Locale",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "password": {
+            "title": "Password",
+            "type": "string"
+          },
+          "studio_name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Studio Name",
+            "type": "string"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "studio_name",
+          "timezone",
+          "locale",
+          "name",
+          "email",
+          "password",
+          "legal_version"
+        ],
+        "title": "StudioIn",
+        "type": "object"
+      },
       "TenantDetail": {
         "properties": {
           "id": {
@@ -6894,6 +6946,48 @@
         "summary": "List Staff",
         "tags": [
           "staff"
+        ]
+      }
+    },
+    "/studios": {
+      "post": {
+        "description": "Open a new studio and an account for its owner. No login; returns login tokens.\n\nThe studio starts with one group and no optional modules; its slug is made from its name. The\n`legal_version` must be the current one (`422 legal_version_mismatch`), the `timezone` an IANA\nname (`422 invalid_timezone`) and the `password` must follow the password rules\n(`422 password_too_short`, `password_too_long`, `password_needs_lowercase`,\n`password_needs_uppercase`, `password_needs_digit`, `password_needs_symbol`). An email that\nalready has an account is `409 email_taken`: opening a second studio is not possible yet.\nEverything is created together or not at all.",
+        "operationId": "create_studio_studios_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StudioIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Studio",
+        "tags": [
+          "studios"
         ]
       }
     },
