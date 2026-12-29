@@ -22,7 +22,7 @@ from app.config import get_settings
 from app.db import get_session
 from app.deps import CurrentUser
 from app.mailer import Email, MailerDep
-from app.models import EmailChange, User
+from app.models import EmailChange, Invite, User
 from app.security import generate_refresh_token, hash_refresh_token, verify_password
 
 logger = logging.getLogger(__name__)
@@ -154,6 +154,11 @@ async def confirm_email_change(
         raise HTTPException(status_code=404, detail="email_change_not_found")
 
     await lock_user(session, user.id)
+    # The invites this account accepted hold the old address, and nothing else ties them to the
+    # account: deleting it later could not find them (step 84). One still waiting is the studio's.
+    await session.execute(
+        delete(Invite).where(Invite.email == user.email, Invite.accepted_at.is_not(None))
+    )
     user.email = change.new_email
     change.used_at = now
     try:

@@ -9,6 +9,9 @@ is a change to this file only.
 - **Erased:** every token (so nobody stays logged in), their push tokens, their memberships, the notes written ABOUT
   them (coaching content about a person), and their bookings and waitlist places for classes that
   have not started (so a dead account cannot hold a seat).
+- **Their email address, everywhere it is stored** (step 84): their email changes, every invite to
+  it (one still waiting stops working), the failed logins with it, and the email of a walk-in that
+  has the same address (the walk-in itself is the studio's record and stays).
 - **Kept, anonymously:** their participant rows (renamed), their past RSVPs and attendance, and the
   class-level reports. These are the studio's own history of its classes.
 - **Refused:** the only owner of a studio that still has other members, and a coach with an
@@ -30,6 +33,9 @@ from app.models import (
     ClassSeries,
     ClassSession,
     ClassType,
+    EmailChange,
+    Invite,
+    LoginAttempt,
     Membership,
     Participant,
     ParticipantNote,
@@ -144,9 +150,15 @@ async def leave_upcoming_classes(
 
 async def delete_account(session: AsyncSession, user: User) -> None:
     """Delete the account: everything below happens in the caller's transaction, which the caller
-    commits last, so it is all or nothing. Takes the per-user lock (13d) first, so a refresh in
-    flight cannot create a token that survives."""
+    commits last, so it is all or nothing. Takes the per-user lock (13d) before it touches a token,
+    so a refresh in flight cannot create one that survives."""
     now = datetime.now(UTC)
+    # Before the user lock: confirming an email change and accepting an invite lock their link first,
+    # so the same order here means they take turns with this instead of deadlocking. A change that was
+    # confirmed while we waited has replaced the address, so read it again.
+    await session.execute(delete(EmailChange).where(EmailChange.user_id == user.id))
+    await session.refresh(user, ["email"])
+    await session.execute(delete(Invite).where(Invite.email == user.email))
     await lock_user(session, user.id)
     await _refuse_if_last_owner(session, user.id)
     await _refuse_if_teaching(session, user.id)
@@ -162,6 +174,10 @@ async def delete_account(session: AsyncSession, user: User) -> None:
         update(Participant).where(Participant.user_id == user.id).values(name=DELETED_NAME)
     )
     await session.execute(delete(Membership).where(Membership.user_id == user.id))
+    await session.execute(delete(LoginAttempt).where(LoginAttempt.email == user.email))
+    await session.execute(
+        update(Participant).where(Participant.email == user.email).values(email=None)
+    )
 
     # Last, the account itself: a unique address that cannot receive mail (".invalid" is reserved),
     # so the real email is free to register again.

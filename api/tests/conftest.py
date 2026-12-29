@@ -144,7 +144,7 @@ def push_sender():
 async def _clear_tables(url: URL) -> None:
     engine = create_async_engine(url, poolclass=NullPool)
     async with engine.begin() as conn:
-        await conn.execute(text("TRUNCATE users, tenants CASCADE"))
+        await conn.execute(text("TRUNCATE users, tenants, login_attempts CASCADE"))
     await engine.dispose()
 
 
