@@ -106,7 +106,7 @@ The API has about 1,000 tests and runs in CI against a real Postgres, never mock
 
 ## Roadmap
 
-The coaching core, the Expo app (schedule, booking, attendance, reports, timelines, weekly classes, groups, Hebrew and right-to-left) and the studio screens are built. Next, in order: finish the app (scheduled work that tops up weekly classes, push notifications and the rest of the right-to-left pass), then deploy it (first on a local Linux server, with HTTPS, backups and the store builds), then turn it into a product (a move to real hosting once there is a first studio).
+The coaching core, the Expo app (schedule, booking, attendance, reports, timelines, weekly classes, groups, Hebrew and right-to-left) and the studio screens are built. The app also runs in a browser, hosted on Vercel and Neon (see [Hosting](#hosting)). Next: make the shared demo logins safe, reset the demo every night, and deploy from CI.
 
 <details>
 <summary><b>Project structure</b></summary>
@@ -114,6 +114,8 @@ The coaching core, the Expo app (schedule, booking, attendance, reports, timelin
 ```
 .github/workflows/ci.yml     CI: ruff + pytest for the API; tsc, Jest and the web build for the app, on every push and pull request
 docker-compose.yml           local Postgres (port 5434) and Mailpit, a fake mail server (SMTP 1025, inbox at http://localhost:8025)
+vercel.json                  the hosted version: the web app at /, the API at /api, in Frankfurt
+.vercelignore                what a deploy may upload: only app/ and api/, never secrets or phone builds
 app/                         Expo (React Native, TypeScript) client
 ├── src/app/                 screens (expo-router: one file = one route): _layout (providers, routes guarded by login, studio and role, and the crash screen), profile (your name, email and password), studio (the owner's studio name, timezone and booking switch), confirm-email (confirm a new email from the aretigo:// link mailed to it), login, forgot-password and reset-password (ask for a link; choose a new password from the emailed aretigo:// link), create-studio (opens a new studio with its owner, and signs them in), invite (join a studio from the emailed aretigo://invite link), select-studio (shown when no studio is chosen), (tabs)/ (the main places under a floating tab bar: home (the first page by role: a member's answers, next classes and latest coach note; a coach's next class with who is coming, the rest of today and the reports to write), index (the schedule), reports (staff: the reports to write and the written ones), timeline ("My classes": this month in two numbers, then your upcoming and past classes; for anyone with a participant) and settings (the user card, the studio's lists with counts, appearance, language, week start and the way out)), session/[id] (one session: plans, edit, cancel, delete, and a link to its weekly class), session/new (create a class: type, day, time, length, seats; an owner can switch on "Repeat every week" to make a weekly class, with an optional end date from a date picker), session/edit/[id] (edit a class: day, time, length, seats, preview), session/report/[id] (the class report form), session/summary/[id] (a finished class as its member sees it: the summary and the notes shared with them), groups/index (an owner's list of the studio's groups; a sheet adds, renames and deletes one), class-types/index and class-types/[id] (an owner's list of class types as list rows with how people join and how many weekly classes use each, an Archived group with Restore, and the form to create, rename, describe ("What members see"), colour or archive one), series/index (an owner's list of weekly classes: class, day and time, coach, dates, and the button that opens New class with Repeat every week on), series/[id] (one weekly class: its rule, the classes coming up with who is going, fill the next 4 weeks, end, delete) and series/edit/[id] (change its coach, start time, length and seats, with a live "What changes" box that says how many coming classes follow and which stay), timeline/[id] (someone else's history, above the tabs) and people (the studio's members with their roles, for owners and coaches; a tap opens a timeline; reached from a People row in Settings; a search box once there are five or more people; for an owner a tap opens a sheet to change the role, open the timeline or remove the person, and a + opens the invite sheet)
 ├── public/index.html        the page around the browser version: the app is a 480 px column in the middle of a wide window
@@ -170,7 +172,7 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── security.py          password hashing (argon2), access tokens (JWT), refresh-token generation and hashing
 │   └── seed.py              creates the pilot studio, its people and their participants, plus marked demo studios (a second English one and a Hebrew one with classes) (python -m app.seed)
 ├── scripts/
-│   └── seed_showcase.py     two realistic studios (English and Hebrew, 60 members each, six weeks of classes, RSVPs, reports and notes) for the website screenshots; refuses any database but the throwaway `aretigo_showcase`
+│   └── seed_showcase.py     two realistic studios (English and Hebrew, 60 members each, six weeks of classes, RSVPs, reports and notes) for the website screenshots and the hosted demo; wipes the database first and refuses any but one named `aretigo_showcase`
 ├── migrations/              Alembic
 │   ├── env.py               how Alembic connects (URL comes from app settings)
 │   └── versions/            one file per schema change
@@ -223,3 +225,11 @@ cp .env.example .env     # the API address; restart expo after changing it
 
 ## CI
 GitHub Actions (`.github/workflows/ci.yml`) runs two jobs on every push and pull request: the API job (`ruff check` and `pytest` against a Postgres service container) and the app job (`npm ci`, `tsc --noEmit`, which also checks the typed API client, `npm test`, and `npm run web:build`). A test in the API suite fails if `app/openapi.json` is out of date.
+
+## Hosting
+One Vercel project serves the web app at `/` and the API at `/api`, so the browser needs no CORS. Staging and production are separate environments, each with its own Neon Postgres, secrets and test inbox. Everything runs on free plans. Deploys are by hand for now, from the repo root:
+```bash
+npx vercel deploy --environment preview --yes   # staging
+npx vercel deploy --prod --yes                  # production
+```
+Migrations are run first, by hand, against that environment's direct (not pooled) database address.
