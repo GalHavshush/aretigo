@@ -85,7 +85,17 @@ export function confirmation(
   };
 }
 
-export type RsvpOutcome = "ok" | "cancelled" | "unreachable" | "error";
+/** Whether the plan is final: the API takes no answer from the moment the class starts. */
+export const hasStarted = (session: { starts_at: string }, now: number) => now >= Date.parse(session.starts_at);
+
+export type RsvpOutcome = "ok" | "cancelled" | "started" | "unreachable" | "error";
+
+/** What a refused answer is called, from the status and the `detail` code of the error body. */
+export function rsvpOutcome(status: number, detail: unknown): RsvpOutcome {
+  if (status === 409 && detail === "session_cancelled") return "cancelled";
+  if (status === 409 && detail === "session_started") return "started";
+  return "error";
+}
 
 /** The message under the buttons after a try; null when it worked. */
 export function outcomeMessage(t: Translator, outcome: RsvpOutcome): string | null {
@@ -94,6 +104,8 @@ export function outcomeMessage(t: Translator, outcome: RsvpOutcome): string | nu
       return null;
     case "cancelled":
       return t("session.cancelled");
+    case "started":
+      return t("session.started");
     case "unreachable":
       return t("common.cantReach");
     case "error":

@@ -16,7 +16,7 @@ async def a_class_type(db_session, studio) -> uuid.UUID:
 
 
 def a_session_row(studio, class_type_id) -> ClassSession:
-    start = datetime(2026, 10, 20, 15, tzinfo=UTC)
+    start = datetime.now(UTC) + timedelta(days=7)
     return ClassSession(
         tenant_id=studio.id,
         class_type_id=class_type_id,
@@ -111,12 +111,12 @@ async def test_a_link_to_nothing_is_still_refused(db_session, two_tenants):
 
 async def test_the_endpoints_store_the_callers_studio_on_the_rsvp(client, two_tenants, db_session):
     a = two_tenants.a
-    started = a_session_row(a, await a_class_type(db_session, a))
-    started.starts_at = datetime.now(UTC) - timedelta(minutes=5)  # check-in is open
-    started.ends_at = started.starts_at + timedelta(hours=1)
-    db_session.add(started)
+    soon = a_session_row(a, await a_class_type(db_session, a))
+    soon.starts_at = datetime.now(UTC) + timedelta(minutes=5)  # both are open
+    soon.ends_at = soon.starts_at + timedelta(hours=1)
+    db_session.add(soon)
     await db_session.flush()
-    sid = started.id
+    sid = soon.id
     member = two_tenants.headers(a.users["member"], a.id)
     owner = two_tenants.headers(a.users["owner"], a.id)
 

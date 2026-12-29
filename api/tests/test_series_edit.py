@@ -328,7 +328,17 @@ async def test_another_studios_series_cannot_be_edited(client, two_tenants, db_s
 # --- booking ---
 
 
-async def test_more_seats_let_the_waiting_list_in(client, two_tenants, db_session):
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({"capacity": 2}, ["going", "going"]),
+        # an hour before the class, the same edit moves it to that morning: it has started now
+        ({"capacity": 2, "start_time": "00:01"}, ["going", "waitlist"]),
+    ],
+)
+async def test_more_seats_let_the_waiting_list_in_unless_the_class_started(
+    client, two_tenants, db_session, monkeypatch, changes, expected
+):
     a = two_tenants.a
     (await db_session.get(Tenant, a.id)).modules = ["booking"]
     type_row = ClassType(tenant_id=a.id, name="Spin", attendance_mode="booking")
@@ -337,7 +347,14 @@ async def test_more_seats_let_the_waiting_list_in(client, two_tenants, db_sessio
     first = next_weekday(class_day()) + timedelta(days=7)
     payload = body(type_row.id, first_date=first.isoformat(), weekday=first.weekday(), capacity=1)
     series_id = (await post(client, two_tenants, a, "owner", payload)).json()["id"]
-    session_id = (await sessions_of(db_session, series_id))[0].id
+    session_id, starts_at = (
+        await db_session.execute(
+            select(ClassSession.id, ClassSession.starts_at)
+            .where(ClassSession.series_id == series_id)
+            .order_by(ClassSession.starts_at)
+            .limit(1)
+        )
+    ).one()
     going, waiting = (Participant(tenant_id=a.id, name=n) for n in ("Gail", "Wally"))
     db_session.add_all([going, waiting])
     await db_session.flush()
@@ -355,8 +372,15 @@ async def test_more_seats_let_the_waiting_list_in(client, two_tenants, db_sessio
     )
     await db_session.flush()
 
-    await patch(client, two_tenants, a, "owner", series_id, {"capacity": 2})
+    class Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return starts_at - timedelta(hours=1)
+
+    monkeypatch.setattr("app.series.datetime", Clock)
+
+    await patch(client, two_tenants, a, "owner", series_id, changes)
 
     db_session.expire_all()
     statuses = await db_session.scalars(select(Rsvp.status).where(Rsvp.session_id == session_id))
-    assert sorted(statuses) == ["going", "going"]
+    assert sorted(statuses) == expected

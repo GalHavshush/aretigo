@@ -17,6 +17,7 @@ import { useT } from "@/i18n/use-language";
 import {
   CHOICES,
   confirmation,
+  hasStarted,
   outcomeMessage,
   planLabel,
   seatsText,
@@ -88,18 +89,19 @@ function Details({ session, stale, rsvp, attend, cancel, remove }: DetailsProps)
   const counts = session.rsvp_counts;
   // ponytail: read once when the screen opens, so a class that starts while it is open shows the report button on the next visit.
   const [openedAt] = useState(Date.now);
-  const now = useNow(30_000); // the check-in window can open while the screen is open
+  const now = useNow(30_000); // the check-in window can open, and the class can start, while the screen is open
   const [attending, setAttending] = useState(false);
   const [attendNote, setAttendNote] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const cancelled = session.status === "cancelled";
+  const started = !cancelled && hasStarted(session, now); // the plan is final
   const { studio, user } = useSession();
   const mayChange = studio !== null && canChange(session, studio.role, user?.id);
   const [menu, setMenu] = useState(false);
   const [changeNote, setChangeNote] = useState<string | null>(null);
   const attendance = attendanceState(session, now);
-  const seats = seatsText(t, session.seats_left, session.my_rsvp);
+  const seats = started ? null : seatsText(t, session.seats_left, session.my_rsvp);
   const selected = selectedChoice(session.my_rsvp);
 
   async function send(choice: Choice) {
@@ -263,20 +265,24 @@ function Details({ session, stale, rsvp, attend, cancel, remove }: DetailsProps)
               {planLabel(t, session.my_rsvp)}
             </Text>
           </View>
-          <View style={styles.choices}>
-            {CHOICES.map((c) => (
-              <View key={c.value} style={styles.choice}>
-                <Button
-                  variant="choice"
-                  title={t(c.label)}
-                  selected={c.value === selected}
-                  disabled={saving || cancelled}
-                  onPress={() => choose(c.value)}
-                />
-              </View>
-            ))}
-          </View>
-          {message && (
+          {started ? (
+            <Text color="textMuted">{t("session.started")}</Text>
+          ) : (
+            <View style={styles.choices}>
+              {CHOICES.map((c) => (
+                <View key={c.value} style={styles.choice}>
+                  <Button
+                    variant="choice"
+                    title={t(c.label)}
+                    selected={c.value === selected}
+                    disabled={saving || cancelled}
+                    onPress={() => choose(c.value)}
+                  />
+                </View>
+              ))}
+            </View>
+          )}
+          {message && !started && (
             <Text color="danger" accessibilityRole="alert">
               {message}
             </Text>

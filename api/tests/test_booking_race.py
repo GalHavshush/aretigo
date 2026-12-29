@@ -218,7 +218,7 @@ async def test_attendance_is_not_blocked_while_a_change_holds_the_lock(
     session_id, tenant_id, people = await booking_session(
         committed_engine,
         capacity=1,
-        starts_in=timedelta(minutes=-5),  # check-in is open
+        starts_in=timedelta(minutes=5),  # check-in is open and answers are still taken
     )
     holding, release = asyncio.Event(), asyncio.Event()
     real_count = app.bookings._count_going

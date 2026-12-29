@@ -1,6 +1,6 @@
 import { makeTranslator } from "@/i18n/translate";
 
-import { confirmation, outcomeMessage, planLabel, seatsText, selectedChoice } from "./plan";
+import { confirmation, hasStarted, outcomeMessage, planLabel, rsvpOutcome, seatsText, selectedChoice } from "./plan";
 
 const t = makeTranslator("en");
 
@@ -77,6 +77,23 @@ test("a booking class with no seat limit never talks about seats", () => {
 test("each way an RSVP can fail has its own message, and success has none", () => {
   expect(outcomeMessage(t, "ok")).toBeNull();
   expect(outcomeMessage(t, "cancelled")).toBe("This session was cancelled.");
+  expect(outcomeMessage(t, "started")).toBe("This class has started, so your plan can't be changed.");
   expect(outcomeMessage(t, "unreachable")).toBe("Can't reach the server.");
   expect(outcomeMessage(t, "error")).toBe("Something went wrong. Try again.");
+});
+
+test("the plan is final from the exact moment the class starts", () => {
+  const session = { starts_at: "2026-10-20T15:00:00Z" };
+  const start = Date.parse(session.starts_at);
+  expect(hasStarted(session, start - 1)).toBe(false);
+  expect(hasStarted(session, start)).toBe(true);
+  expect(hasStarted(session, start + 1)).toBe(true);
+});
+
+test("a refused answer is named by its 409 code, and anything else is an error", () => {
+  expect(rsvpOutcome(409, "session_cancelled")).toBe("cancelled");
+  expect(rsvpOutcome(409, "session_started")).toBe("started");
+  expect(rsvpOutcome(409, "something_new")).toBe("error");
+  expect(rsvpOutcome(500, "session_started")).toBe("error");
+  expect(rsvpOutcome(422, [{ msg: "bad" }])).toBe("error");
 });

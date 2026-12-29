@@ -18,6 +18,8 @@ async def ended_session(client, two_tenants, db_session, ended_ago=timedelta(hou
     """A class that ended `ended_ago` ago, with the seeded member going (unless `going` is off)."""
     a = two_tenants.a
     sid = await a_session(db_session, a)
+    if going:  # answered while the class was still ahead
+        await rsvp(client, two_tenants, a, "member", sid, "going")
     end = datetime.now(UTC) - ended_ago
     await db_session.execute(
         update(ClassSession)
@@ -25,8 +27,6 @@ async def ended_session(client, two_tenants, db_session, ended_ago=timedelta(hou
         .values(starts_at=end - timedelta(hours=1), ends_at=end)
     )
     db_session.expire_all()
-    if going:
-        await rsvp(client, two_tenants, a, "member", sid, "going")
     return sid
 
 

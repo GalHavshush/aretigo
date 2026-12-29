@@ -3,12 +3,14 @@
 
 import uuid
 from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import httpx
 from sqlalchemy import select
 
 from app.config import get_settings
 from app.models import (
+    ClassSession,
     Participant,
     PushOutbox,
     PushToken,
@@ -76,7 +78,7 @@ async def give_phone(db_session, user_id, token=TOKEN, live=True):
 
 async def test_a_promotion_queues_one_push_for_the_promoted_person(client, two_tenants, db_session):
     a = two_tenants.a
-    (await db_session.get(Tenant, a.id)).timezone = "Asia/Jerusalem"  # +3 on 20 Oct 2026
+    (await db_session.get(Tenant, a.id)).timezone = "Asia/Jerusalem"
     sid = await promoted_member(client, two_tenants, db_session)
 
     [row] = await outbox(db_session)
@@ -84,7 +86,9 @@ async def test_a_promotion_queues_one_push_for_the_promoted_person(client, two_t
     assert row.user_id == a.users["member"]
     assert row.title == "You're in!"
     assert "A seat opened up in class " in row.body  # the class name, then the studio-local time
-    assert row.body.endswith(" on 20.10 18:00.")  # 15:00 UTC in the studio's timezone
+    starts_at = await db_session.scalar(select(ClassSession.starts_at).where(ClassSession.id == sid))
+    local = starts_at.astimezone(ZoneInfo("Asia/Jerusalem"))
+    assert row.body.endswith(f" on {local:%d.%m %H:%M}.")
     assert row.data == {"type": "waitlist_promoted", "session_id": str(sid)}
     assert (row.sent_at, row.attempts) == (None, 0)
 

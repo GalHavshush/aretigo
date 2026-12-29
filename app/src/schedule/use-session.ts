@@ -6,7 +6,7 @@ import type { components } from "@/api/schema";
 
 import { changeOutcome, type ChangeOutcome, type SessionChanges } from "./edit-session";
 import { attendOutcome, type AttendOutcome } from "./attendance";
-import type { Choice, RsvpOutcome } from "./plan";
+import { rsvpOutcome, type Choice, type RsvpOutcome } from "./plan";
 
 export type SessionDetail = components["schemas"]["SessionDetail"];
 
@@ -73,8 +73,7 @@ export function useSessionDetail(id: string) {
           await load(true);
           return "ok";
         }
-        const detail = (error as { detail?: unknown } | undefined)?.detail;
-        return response.status === 409 && detail === "session_cancelled" ? "cancelled" : "error";
+        return rsvpOutcome(response.status, (error as { detail?: unknown } | undefined)?.detail);
       } catch {
         return "unreachable"; // fetch throws when there is no answer at all
       }

@@ -17,7 +17,7 @@ async def a_session(db_session, studio, *, capacity=None, booking=False, status=
     )
     db_session.add(ct)
     await db_session.flush()
-    start = datetime(2026, 10, 20, 15, tzinfo=UTC)
+    start = datetime.now(UTC) + timedelta(days=7)
     row = ClassSession(
         tenant_id=studio.id,
         class_type_id=ct.id,
