@@ -1,4 +1,4 @@
-import * as SecureStore from "expo-secure-store";
+import { preferences } from "@/storage";
 
 import type { FirstDay } from "./time";
 
@@ -14,6 +14,6 @@ export const firstDayOf = (mondayStart: boolean): FirstDay => (mondayStart ? 1 :
 const KEY = "app.weekStart";
 
 export const saveMondayStart = (monday: boolean): Promise<void> =>
-  SecureStore.setItemAsync(KEY, monday ? "monday" : "sunday");
+  preferences.set(KEY, monday ? "monday" : "sunday");
 export const loadMondayStart = async (): Promise<boolean> =>
-  parseMondayStart(await SecureStore.getItemAsync(KEY));
+  parseMondayStart(await preferences.get(KEY));

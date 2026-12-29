@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useSession } from "@/auth/session";
@@ -8,6 +8,8 @@ import { Button } from "@/components/button";
 import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
+import { confirm } from "@/confirm";
+import { goBack } from "@/go-back";
 import { useT } from "@/i18n/use-language";
 import { comingRows, scheduledTo, seriesFacts } from "@/schedule/series";
 import { endedMessage, extendedMessage, failureMessage, type ActionOutcome } from "@/schedule/series-actions";
@@ -54,30 +56,30 @@ export default function SeriesScreen() {
     setBusy(false);
   }
 
-  function askEnd() {
-    Alert.alert(t("seriesScreen.endAsk"), t("seriesScreen.endAskBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("seriesScreen.end"),
-        style: "destructive",
-        onPress: () => void act(actions.end(), (ended) => endedMessage(t, ended)),
-      },
-    ]);
+  async function askEnd() {
+    const yes = await confirm({
+      title: t("seriesScreen.endAsk"),
+      message: t("seriesScreen.endAskBody"),
+      confirm: t("seriesScreen.end"),
+      cancel: t("common.cancel"),
+      danger: true,
+    });
+    if (yes) void act(actions.end(), (ended) => endedMessage(t, ended));
   }
 
-  function askDelete() {
-    Alert.alert(t("seriesScreen.deleteAsk"), t("seriesScreen.deleteAskBody"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("seriesScreen.delete"),
-        style: "destructive",
-        onPress: () =>
-          void act(actions.remove(), () => {
-            router.back();
-            return null;
-          }),
-      },
-    ]);
+  async function askDelete() {
+    const yes = await confirm({
+      title: t("seriesScreen.deleteAsk"),
+      message: t("seriesScreen.deleteAskBody"),
+      confirm: t("seriesScreen.delete"),
+      cancel: t("common.cancel"),
+      danger: true,
+    });
+    if (!yes) return;
+    void act(actions.remove(), () => {
+      goBack();
+      return null;
+    });
   }
 
   return (

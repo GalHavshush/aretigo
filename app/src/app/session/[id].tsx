@@ -1,6 +1,6 @@
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Button } from "@/components/button";
@@ -13,6 +13,8 @@ import { Pill } from "@/components/pill";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { useSession } from "@/auth/session";
+import { confirm } from "@/confirm";
+import { goBack } from "@/go-back";
 import { useT } from "@/i18n/use-language";
 import {
   CHOICES,
@@ -121,47 +123,40 @@ function Details({ session, stale, rsvp, attend, cancel, remove }: DetailsProps)
     setAttendNote(attendMessage(t, outcome));
   }
 
-  function askCancel() {
-    Alert.alert(t("session.cancelAsk"), t("session.cancelAskBody"), [
-      { text: t("session.cancelKeep"), style: "cancel" },
-      {
-        text: t("session.cancelClass"),
-        style: "destructive",
-        onPress: async () => {
-          setChangeNote(null);
-          setChangeNote(changeMessage(t, await cancel()));
-        },
-      },
-    ]);
+  async function askCancel() {
+    const yes = await confirm({
+      title: t("session.cancelAsk"),
+      message: t("session.cancelAskBody"),
+      confirm: t("session.cancelClass"),
+      cancel: t("session.cancelKeep"),
+      danger: true,
+    });
+    if (!yes) return;
+    setChangeNote(null);
+    setChangeNote(changeMessage(t, await cancel()));
   }
 
-  function askDelete() {
-    Alert.alert(t("session.deleteAsk"), t("session.deleteAskBody"), [
-      { text: t("session.cancelKeep"), style: "cancel" },
-      {
-        text: t("session.deleteClass"),
-        style: "destructive",
-        onPress: async () => {
-          setChangeNote(null);
-          const outcome = await remove();
-          if (outcome === "ok") router.back();
-          else {
-            setChangeNote(changeMessage(t, outcome));
-          }
-        },
-      },
-    ]);
+  async function askDelete() {
+    const yes = await confirm({
+      title: t("session.deleteAsk"),
+      message: t("session.deleteAskBody"),
+      confirm: t("session.deleteClass"),
+      cancel: t("session.cancelKeep"),
+      danger: true,
+    });
+    if (!yes) return;
+    setChangeNote(null);
+    const outcome = await remove();
+    if (outcome === "ok") goBack();
+    else setChangeNote(changeMessage(t, outcome));
   }
 
-  function choose(choice: Choice) {
+  async function choose(choice: Choice) {
     if (saving || cancelled || choice === selected) return; // nothing to change
     if (session.attendance_mode !== "booking") return void send(choice);
     // A booking class: the answer can cost or free a seat, so ask first. Nothing is sent until yes.
     const ask = confirmation(t, choice, session.my_rsvp, session.seats_left);
-    Alert.alert(ask.title, ask.message, [
-      { text: t("common.cancel"), style: "cancel" },
-      { text: ask.confirm, onPress: () => void send(choice) },
-    ]);
+    if (await confirm({ ...ask, cancel: t("common.cancel") })) void send(choice);
   }
 
   const start = Date.parse(session.starts_at);
@@ -180,8 +175,8 @@ function Details({ session, stale, rsvp, attend, cancel, remove }: DetailsProps)
     if (action === "edit") router.push({ pathname: "/session/edit/[id]", params: { id: session.id } });
     else if (action === "weekly") router.push({ pathname: "/series/[id]", params: { id: session.series_id as string } });
     else if (action === "report") router.push({ pathname: "/session/report/[id]", params: { id: session.id } });
-    else if (action === "cancel") askCancel();
-    else askDelete();
+    else if (action === "cancel") void askCancel();
+    else void askDelete();
   }
 
   return (
@@ -276,7 +271,7 @@ function Details({ session, stale, rsvp, attend, cancel, remove }: DetailsProps)
                     title={t(c.label)}
                     selected={c.value === selected}
                     disabled={saving || cancelled}
-                    onPress={() => choose(c.value)}
+                    onPress={() => void choose(c.value)}
                   />
                 </View>
               ))}

@@ -1,7 +1,7 @@
 import { useSession } from "@/auth/session";
-import { useLocalSearchParams, usePreventRemove, useRouter } from "expo-router";
+import { useLocalSearchParams, usePreventRemove } from "expo-router";
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Alert, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { AttendeeRow } from "@/components/attendee-row";
@@ -12,6 +12,8 @@ import { PageHeader } from "@/components/page-header";
 import { Screen } from "@/components/screen";
 import { Text } from "@/components/text";
 import { ReportField } from "@/components/report-field";
+import { confirm } from "@/confirm";
+import { goBack } from "@/go-back";
 import { useT } from "@/i18n/use-language";
 import {
   FIELDS,
@@ -81,7 +83,6 @@ type FormProps = {
 
 function Form({ classLine, saved, attendees, save, setAttended }: FormProps) {
   const insets = useSafeAreaInsets();
-  const router = useRouter();
   const t = useT();
   // Starts from what was loaded; after that the text belongs to the form, not to the server's copy.
   const [form, setForm] = useState(saved);
@@ -95,15 +96,19 @@ function Form({ classLine, saved, attendees, save, setAttended }: FormProps) {
   // Leaving with unsaved text asks first. After a save `done` lifts the guard, and only then the
   // screen is left (the effect runs after the render that lifted it).
   // Discard lifts the same guard a save does: re-sending the blocked action would be stopped by the guard again.
-  usePreventRemove(isDirty(form, saved) && !done, () => {
-    Alert.alert(t("report.discard.title"), t("report.discard.message"), [
-      { text: t("report.discard.keep"), style: "cancel" },
-      { text: t("report.discard.confirm"), style: "destructive", onPress: () => setDone(true) },
-    ]);
+  usePreventRemove(isDirty(form, saved) && !done, async () => {
+    const yes = await confirm({
+      title: t("report.discard.title"),
+      message: t("report.discard.message"),
+      confirm: t("report.discard.confirm"),
+      cancel: t("report.discard.keep"),
+      danger: true,
+    });
+    if (yes) setDone(true);
   });
   useEffect(() => {
-    if (done) router.back();
-  }, [done, router]);
+    if (done) goBack();
+  }, [done]);
 
   async function send() {
     setSaving(true);
@@ -114,15 +119,15 @@ function Form({ classLine, saved, attendees, save, setAttended }: FormProps) {
     else setMessage(saveMessage(t, outcome));
   }
 
-  function remove(person: Attendee) {
-    Alert.alert(t("report.removeTitle", { name: person.name }), t("report.removeMessage"), [
-      { text: t("common.cancel"), style: "cancel" },
-      {
-        text: t("report.removeConfirm"),
-        style: "destructive",
-        onPress: async () => setAttendNote(attendMessage(t, await setAttended(person, false))),
-      },
-    ]);
+  async function remove(person: Attendee) {
+    const yes = await confirm({
+      title: t("report.removeTitle", { name: person.name }),
+      message: t("report.removeMessage"),
+      confirm: t("report.removeConfirm"),
+      cancel: t("common.cancel"),
+      danger: true,
+    });
+    if (yes) setAttendNote(attendMessage(t, await setAttended(person, false)));
   }
 
   const blank = !canSave(form);
@@ -181,7 +186,7 @@ function Form({ classLine, saved, attendees, save, setAttended }: FormProps) {
           note={noteFor(form, open.participant_id)}
           disabled={saving}
           onSave={(note) => setForm((f) => withNote(f, open.participant_id, note))}
-          onRemove={() => remove(open)}
+          onRemove={() => void remove(open)}
           onClose={() => setOpen(null)}
         />
       )}

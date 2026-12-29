@@ -1,11 +1,10 @@
-import DateTimePicker from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
 import { Button } from "@/components/button";
+import { DatePicker } from "@/components/date-picker";
 import { Text } from "@/components/text";
 import { useT } from "@/i18n/use-language";
-import { dateFromIso, isoFromDate } from "@/schedule/new-session";
 import { dateLabel } from "@/schedule/series";
 import { space } from "@/theme/tokens";
 
@@ -33,18 +32,19 @@ export function UntilRow({ until, firstDate, onChange, disabled }: Props) {
         <Text color="textMuted">{until ? dateLabel(until, t.locale) : t("newSeries.noEnd")}</Text>
       </Pressable>
       {open && (
-        <DateTimePicker
-          value={dateFromIso(until ?? firstDate)}
-          minimumDate={dateFromIso(firstDate)}
-          mode="date"
-          display="inline"
-          onChange={(_, date) => {
-            setOpen(false); // Android's dialog closes itself; on iOS one tap on a day is the answer
-            if (date) onChange(isoFromDate(date));
+        <DatePicker value={until} min={firstDate} onChange={onChange} onClose={() => setOpen(false)} />
+      )}
+      {until && (
+        <Button
+          variant="link"
+          title={t("newSeries.clearEnd")}
+          onPress={() => {
+            setOpen(false);
+            onChange(null);
           }}
+          disabled={disabled}
         />
       )}
-      {until && <Button variant="link" title={t("newSeries.clearEnd")} onPress={() => onChange(null)} disabled={disabled} />}
     </View>
   );
 }

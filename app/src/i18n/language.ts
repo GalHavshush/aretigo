@@ -1,4 +1,4 @@
-import * as SecureStore from "expo-secure-store";
+import { preferences } from "@/storage";
 
 import { LANGUAGES, isRtl, type Language } from "./translate";
 
@@ -15,12 +15,12 @@ export const needsRestart = (language: Language, currentlyRtl: boolean): boolean
 // A choice about this phone, not about the account, so sign-out leaves it alone.
 const KEY = "app.language";
 
-export const saveChoice = (c: Language): Promise<void> => SecureStore.setItemAsync(KEY, c);
+export const saveChoice = (c: Language): Promise<void> => preferences.set(KEY, c);
 
 /** The saved language. The first time (nothing saved) it starts from the phone's language and saves that,
  *  so from then on only the choice made in Settings decides, whatever the phone is set to. */
 export async function loadChoice(phoneLanguages: (string | null)[]): Promise<Language> {
-  const raw = await SecureStore.getItemAsync(KEY);
+  const raw = await preferences.get(KEY);
   const choice = parseChoice(raw, phoneLanguages);
   if (raw !== choice) await saveChoice(choice);
   return choice;

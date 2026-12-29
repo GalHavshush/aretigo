@@ -4,12 +4,11 @@
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
-import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 
 import { api } from "@/api/client";
-
 import type { Translator } from "@/i18n/translate";
+import { login, preferences } from "@/storage";
 
 import { RSVP_BUTTONS, RSVP_CATEGORY } from "./answers";
 import type { Permission } from "./logic";
@@ -32,12 +31,12 @@ const ANSWERED_KEY = "push.explainerAnswered";
 const ENABLED_KEY = "push.enabled"; // the Settings switch; absent means on
 
 export const loadExplainerAnswered = async (): Promise<boolean> =>
-  (await SecureStore.getItemAsync(ANSWERED_KEY)) === "1";
-export const saveExplainerAnswered = (): Promise<void> => SecureStore.setItemAsync(ANSWERED_KEY, "1");
+  (await preferences.get(ANSWERED_KEY)) === "1";
+export const saveExplainerAnswered = (): Promise<void> => preferences.set(ANSWERED_KEY, "1");
 
 // The Settings switch. On unless the person turned it off.
-export const loadPushEnabled = async (): Promise<boolean> => (await SecureStore.getItemAsync(ENABLED_KEY)) !== "0";
-export const savePushEnabled = (on: boolean): Promise<void> => SecureStore.setItemAsync(ENABLED_KEY, on ? "1" : "0");
+export const loadPushEnabled = async (): Promise<boolean> => (await preferences.get(ENABLED_KEY)) !== "0";
+export const savePushEnabled = (on: boolean): Promise<void> => preferences.set(ENABLED_KEY, on ? "1" : "0");
 
 export async function getPermission(): Promise<Permission> {
   const { status } = await Notifications.getPermissionsAsync();
@@ -72,7 +71,7 @@ const realDeps = (): RegisterDeps => ({
     const { response } = await api.PUT("/me/push-tokens", { body: { token, platform } });
     return response.ok;
   },
-  remember: (token) => SecureStore.setItemAsync(TOKEN_KEY, token),
+  remember: (token) => login.set(TOKEN_KEY, token),
 });
 
 export const registerThisPhone = () => registerPushToken(realDeps());
@@ -81,17 +80,17 @@ export const registerThisPhone = () => registerPushToken(realDeps());
 // out with a bad connection is not held up (the server also ignores a phone with no live login).
 export function unregisterThisPhone(timeoutMs = 2000): Promise<void> {
   const work = unregisterPushToken({
-    recall: () => SecureStore.getItemAsync(TOKEN_KEY),
+    recall: () => login.get(TOKEN_KEY),
     remove: async (token) => {
       await api.DELETE("/me/push-tokens", { body: { token } });
     },
-    forget: () => SecureStore.deleteItemAsync(TOKEN_KEY),
+    forget: () => login.remove(TOKEN_KEY),
   });
   return Promise.race([work, new Promise<void>((resolve) => setTimeout(resolve, timeoutMs))]);
 }
 
 // For account deletion: the server has already erased the tokens, only the memory here is left.
-export const forgetThisPhone = (): Promise<void> => SecureStore.deleteItemAsync(TOKEN_KEY).catch(() => {});
+export const forgetThisPhone = (): Promise<void> => login.remove(TOKEN_KEY).catch(() => {});
 
 // The buttons under an "Are you coming?" notification, in the app's language. Defined by the app
 // because the server only names the category; set again when the language changes. A press opens the

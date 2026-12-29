@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { useEffect, useRef } from "react";
 
@@ -8,6 +8,9 @@ import { TabBar } from "@/components/tab-bar";
 import { useT } from "@/i18n/use-language";
 import { useTheme } from "@/theme/use-theme";
 
+// Reloading one of these in a browser stays on it. A phone always starts at "/".
+const STAY = ["/reports", "/timeline", "/settings"];
+
 // The three main places, with the floating bar on top. Session, report and another person's
 // timeline are stack screens above this group, so the bar is hidden while one of them is open.
 export default function TabsLayout() {
@@ -15,6 +18,7 @@ export default function TabsLayout() {
   const { colors } = useTheme();
   const t = useT();
   const router = useRouter();
+  const pathname = usePathname();
   const landed = useRef(false);
 
   // "/" is the schedule; everyone's first page is Home, so they are sent there once when the tabs open.
@@ -22,8 +26,8 @@ export default function TabsLayout() {
   useEffect(() => {
     if (!hasHome || landed.current) return;
     landed.current = true;
-    router.navigate("/home");
-  }, [hasHome, router]);
+    if (!STAY.includes(pathname)) router.navigate("/home");
+  }, [hasHome, router, pathname]);
 
   return (
     <Tabs

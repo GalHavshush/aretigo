@@ -9,6 +9,7 @@ export const he: Dictionary = {
   "common.wentWrong": "משהו השתבש. נסו שוב.",
   "common.tryAgain": "נסו שוב",
   "common.cancel": "ביטול",
+  "common.ok": "אישור",
   "common.cancelled": "בוטל",
   "rsvp.going": "אגיע",
   "rsvp.maybe": "אולי",
