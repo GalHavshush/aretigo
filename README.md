@@ -161,12 +161,12 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── export_openapi.py    writes the API's OpenAPI schema to a file (python -m app.export_openapi; used by the app's npm run gen:api)
 │   ├── text.py              rules shared by every stored free-text field (no NUL characters)
 │   ├── deletion.py          what deleting an account erases, anonymizes and keeps (the policy, in one place)
-│   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET, CRON_SECRET, the mail settings SMTP_HOST, SMTP_PORT, EMAIL_FROM, which default to Mailpit, INVITE_LINK_BASE and RESET_LINK_BASE)
-│   ├── db.py                async engine and the per-request session dependency
+│   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET, CRON_SECRET, the mail settings SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, EMAIL_FROM, which default to Mailpit, INVITE_LINK_BASE and RESET_LINK_BASE)
+│   ├── db.py                async engine (checks a pooled connection before reusing it) and the per-request session dependency
 │   ├── push.py              push notifications: the outbox rows a waitlist promotion, a cancelled or moved class or a class report that is due writes (`queue_waitlist_promotions`, `queue_class_notices`, `queue_report_reminders`, `queue_rsvp_reminders`, text in the person's language) and `send_pending`, which the tick uses to send them through Expo (a `PushSender` interface behind `get_push_sender`)
 │   ├── push_tokens.py       PUT /me/push-tokens (remember this phone's Expo push token for the caller; a token another account held moves to them), DELETE /me/push-tokens (forget the caller's own)
 │   ├── models.py            SQLAlchemy models: PushOutbox, PushToken, User, Tenant, Membership, Invite, ClassType, Participant, ClassSeries, ClassSession, Rsvp, ClassReport, ParticipantNote, RefreshToken
-│   ├── mailer.py            sending email: a `Mailer` interface behind a FastAPI dependency (`get_mailer`) and an SMTP implementation; a failed send raises
+│   ├── mailer.py            sending email: a `Mailer` interface behind a FastAPI dependency (`get_mailer`) and an SMTP implementation (encrypted and logged in when SMTP_USER is set); a failed send raises
 │   ├── security.py          password hashing (argon2), access tokens (JWT), refresh-token generation and hashing
 │   └── seed.py              creates the pilot studio, its people and their participants, plus marked demo studios (a second English one and a Hebrew one with classes) (python -m app.seed)
 ├── scripts/
@@ -178,6 +178,7 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── conftest.py          test database, migrated_db, client, real-commit and two-studio fixtures
 │   └── test_*.py            config, health, mailer, invites, invite_accept, invite_preview, password_reset_request, password_reset_confirm, profile, email_change, members, members_remove, password_rules, migrations, users, tenants, memberships, seed, security, auth, deps, me, refresh_tokens, logout, refresh, token_families, reuse_detection, tenant_ctx, tenant_isolation, class_types, participants, sessions, rsvps, attendance, modules, tenant_update, capacity, waitlist, booking_race (concurrency and the session row lock), same_studio_links, reports, notes (incl. sharing), report_summaries, report_queue, timeline, series, series_generation, series_edit, series_end, standalone_notes, series_races (edit, extend, end and delete against requests in flight), session_delete, series_delete, account_deletion, studios, nul_characters, seed_demo, session_detail, login_rate_limit, openapi_snapshot, docs
 ├── alembic.ini
+├── .python-version          the Python version, the same on every machine, in CI and in the cloud
 ├── pyproject.toml           dependencies and tool settings
 └── .env.example             template for api/.env
 ```

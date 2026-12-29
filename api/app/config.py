@@ -24,9 +24,12 @@ class Settings(BaseSettings):
     # one (for example `CF-Connecting-IP` behind a Cloudflare Tunnel); leave unset when nothing sits in front.
     client_ip_header: str | None = None
     # Outgoing mail. The defaults are the local Mailpit from `docker compose up -d`, so dev and CI
-    # need nothing; production sets all three to its provider.
+    # need nothing; production sets them to its provider.
     smtp_host: str = "localhost"
     smtp_port: int = 1025
+    # Setting a user turns on encryption (STARTTLS, usually port 587) and the login. Empty means neither.
+    smtp_user: str = ""
+    smtp_password: str = ""
     email_from: str = "Aretigo <no-reply@aretigo.local>"
     # Where the link in an invite email opens: the app's own address (a deep link) by default.
     # The token is added as `?token=...`; point this at a web page instead if one is ever needed.

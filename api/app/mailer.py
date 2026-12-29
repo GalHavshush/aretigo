@@ -7,6 +7,7 @@ http://localhost:8025. A failed send raises; the caller decides what that means 
 
 import asyncio
 import smtplib
+import ssl
 from dataclasses import dataclass
 from email.message import EmailMessage
 from typing import Annotated, Protocol
@@ -28,10 +29,14 @@ class Mailer(Protocol):
 
 
 class SmtpMailer:
-    def __init__(self, host: str, port: int, sender: str) -> None:
+    def __init__(
+        self, host: str, port: int, sender: str, user: str = "", password: str = ""
+    ) -> None:
         self.host = host
         self.port = port
         self.sender = sender
+        self.user = user
+        self.password = password
 
     async def send(self, email: Email) -> None:
         # EmailMessage refuses a newline in a header, so a subject or address built from user input
@@ -46,12 +51,23 @@ class SmtpMailer:
 
     def _send_blocking(self, message: EmailMessage) -> None:
         with smtplib.SMTP(self.host, self.port, timeout=10) as smtp:
+            if self.user:
+                # Encrypt first, so the password never travels in the clear. The default context also
+                # checks the server's certificate, which smtplib does not do on its own.
+                smtp.starttls(context=ssl.create_default_context())
+                smtp.login(self.user, self.password)
             smtp.send_message(message)
 
 
 def get_mailer() -> Mailer:
     settings = get_settings()
-    return SmtpMailer(settings.smtp_host, settings.smtp_port, settings.email_from)
+    return SmtpMailer(
+        settings.smtp_host,
+        settings.smtp_port,
+        settings.email_from,
+        settings.smtp_user,
+        settings.smtp_password,
+    )
 
 
 MailerDep = Annotated[Mailer, Depends(get_mailer)]
