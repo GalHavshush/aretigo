@@ -18,10 +18,11 @@ const KEY = "app.language";
 export const saveChoice = (c: Language): Promise<void> => preferences.set(KEY, c);
 
 /** The saved language. The first time (nothing saved) it starts from the phone's language and saves that,
- *  so from then on only the choice made in Settings decides, whatever the phone is set to. */
-export async function loadChoice(phoneLanguages: (string | null)[]): Promise<Language> {
+ *  so from then on only the choice made in Settings decides, whatever the phone is set to.
+ *  `asked` is the language a link asks for (`?lang=he`, from the website): it wins, and is saved like a choice. */
+export async function loadChoice(phoneLanguages: (string | null)[], asked: string | null = null): Promise<Language> {
   const raw = await preferences.get(KEY);
-  const choice = parseChoice(raw, phoneLanguages);
+  const choice = pick(asked) ?? parseChoice(raw, phoneLanguages);
   if (raw !== choice) await saveChoice(choice);
   return choice;
 }
