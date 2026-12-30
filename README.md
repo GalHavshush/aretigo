@@ -1,20 +1,139 @@
 # Aretigo
 
-**Excellence in Motion.**
+**Studio management for coach-led studios: scheduling, booking, attendance and shared coaching notes.** A multi-tenant FastAPI and PostgreSQL backend with an Expo app for phone and browser, in English and Hebrew.
 
 [![CI](https://github.com/GalHavshush/aretigo/actions/workflows/ci.yml/badge.svg)](https://github.com/GalHavshush/aretigo/actions/workflows/ci.yml)
 
-Aretigo is a platform for small coach-led sports studios. The name joins *areté* (ἀρετή), the Ancient Greek idea of excellence and reaching one's full potential, with *go*, for movement and continuous progress.
+**Try it, one click and no sign-up:** [as an owner](https://app.aretigo.com/?lang=en&demo=owner) · [as a coach](https://app.aretigo.com/?lang=en&demo=coach) · [as a member](https://app.aretigo.com/?lang=en&demo=member) · [the website](https://www.aretigo.com)
 
-It is a multi-tenant backend (with a mobile app) for small coach-led studios (BJJ, MMA, pilates, yoga, CrossFit, dance).
+The demo is shared and starts fresh every night, so change anything you like. The first click can take a few seconds while the free servers wake up.
 
-Most studio software is built around bookings and payments. This project is built around a different idea: **coaches build a shared history of each participant**. After a class the coach files a report, with a private note per attendee. Over time the studio, and the member, build on one record instead of scattered memories and chat messages.
+https://github.com/user-attachments/assets/86b90666-043e-4377-a3c6-7df502af7a7d
 
-It is a learning project, built step by step from a written roadmap, with Claude Code as a pair programmer. Every step is reviewed, tested and committed by me, and the design decisions below are the part I care most about.
+| Owner: the week | Coach: the class report | Member: what was shared |
+|---|---|---|
+| <img src=".github/images/owner.png" width="260" alt="The owner's schedule: a week strip, today's two classes and tomorrow's"> | <img src=".github/images/coach.png" width="260" alt="A coach's class report: a summary and a private note for each attendee"> | <img src=".github/images/member.png" width="260" alt="The same class as a member sees it: the summary and the note shared with them"> |
 
-**Stack:** Python 3.14, FastAPI, SQLAlchemy 2 (async), PostgreSQL, Alembic, Pydantic, argon2, JWT, pytest, ruff, uv, GitHub Actions. The mobile app is Expo / React Native with TypeScript, using a client generated from the OpenAPI schema, English and Hebrew (right-to-left).
+## The idea
 
-## What it does today
+Most studio software is built around bookings and payments. This project is built around a different idea: **coaches build a shared history of each participant**. After a class the coach files a report, with a private note per attendee, and can share a note with the person it is about. Over time the studio, and the member, build on one record instead of scattered memories and chat messages.
+
+The name joins *areté* (ἀρετή), the Ancient Greek idea of excellence and reaching one's full potential, with *go*, for movement and continuous progress.
+
+It is a learning project, built step by step from a written roadmap, with Claude Code as a pair programmer. Every step is planned first, then reviewed and merged by me, and the design decisions below are the part I care most about.
+
+**Stack:** Python 3.14, FastAPI, SQLAlchemy 2 (async), PostgreSQL, Alembic, Pydantic, argon2, JWT, pytest, ruff, uv. The app is Expo / React Native with TypeScript, using a client generated from the OpenAPI schema. GitHub Actions deploys it to Vercel and Neon.
+
+## Five decisions worth asking about
+
+### 1. One studio can never see another's data
+
+All studios share one schema; every tenant-owned row carries a `tenant_id`.
+
+- **Request layer.** The studio comes from the `X-Tenant-Id` header, but the header is never trusted: `TenantCtx` verifies that the caller has a membership in that studio and uses *that* role. The studio is never read from a request body.
+- **Query layer.** Every query filters by the verified tenant. A session, participant or class type from another studio gets the **same 404** as one that does not exist, so ids cannot be probed.
+- **Database layer.** Cross-studio links are impossible even if application code is wrong: parent tables expose `UNIQUE (tenant_id, id)` and child tables reference the pair with composite foreign keys, so Postgres itself refuses an RSVP in studio A that points at a session in studio B.
+- **Guardrail.** A test registry lists every tenant-scoped route. A new route that is not registered, or that does not reject a member of another studio, fails CI.
+
+Code: [`deps.py`](api/app/deps.py) (`tenant_ctx`), [`models.py`](api/app/models.py). Tests: [`test_tenant_isolation.py`](api/tests/test_tenant_isolation.py), [`test_same_studio_links.py`](api/tests/test_same_studio_links.py).
+
+### 2. A stolen login is noticed
+
+- Access tokens are JWTs that live 15 minutes. Refresh tokens are opaque random strings, valid 30 days, and stored only as hashes.
+- Every refresh **rotates** the token. Presenting an already-used token means it was probably stolen, so the whole token family is revoked and both the thief and the owner must log in again.
+- Concurrent refreshes of one account could each pass the check and fork a family, so a row lock on the user serializes them (tested with real concurrent transactions).
+- Passwords use argon2, run in a thread pool so the deliberately slow hash does not block the event loop. Unknown email, wrong password and no password all return the identical 401, and a dummy hash is verified for unknown emails so response time does not reveal which emails exist.
+
+Code: [`auth.py`](api/app/auth.py) (`claim_refresh_token`, `revoke_family`). Tests: [`test_reuse_detection.py`](api/tests/test_reuse_detection.py), [`test_token_families.py`](api/tests/test_token_families.py).
+
+### 3. Two people, one last seat
+
+Two people booking the last seat could both succeed: both count the seats, both see one free, both insert. No `if` in application code can close that gap.
+
+1. A test reproduced it deterministically using a barrier that holds both requests between the check and the write. It was committed as a strict expected-failure, so the bug was documented in the suite.
+2. The fix locks the session row (`SELECT ... FOR NO KEY UPDATE`) before counting, so the second request waits and then sees the committed result. The test flipped to passing.
+3. The lock is *no key* on purpose: it excludes other changers (RSVPs, capacity edits, cancellation) but not plain attendance inserts that merely reference the row through a foreign key. A test checks that attendance is not blocked while a booking holds the lock.
+4. The mirror-image bug, two simultaneous cancellations leaving a seat empty while someone waits, has its own test.
+
+Code: [`bookings.py`](api/app/bookings.py). Tests: [`test_booking_race.py`](api/tests/test_booking_race.py).
+
+### 4. A weekly class at 18:00 stays at 18:00 when the clocks change
+
+Times are stored in UTC, but "every Tuesday at 18:00" is a time on the studio's wall, and its UTC time moves twice a year. Adding seven days to a UTC timestamp would shift the class by an hour.
+
+- A weekly class stores its **rule**: a weekday, a start time and the studio's timezone. Each date is combined with that start time in the studio's timezone first, and only then turned into UTC.
+- A time the clocks skip lands an hour later. A time that happens twice uses the first one.
+- Filling in the next four weeks is safe to repeat: a unique constraint on the class's place in the series means that a class someone moved or cancelled by hand is left alone.
+- The API rejects timestamps without an offset instead of guessing a timezone.
+
+Code: [`series.py`](api/app/series.py) (`occurrences`, `generate_sessions`). Tests: [`test_series_generation.py`](api/tests/test_series_generation.py), [`test_series_edit.py`](api/tests/test_series_edit.py).
+
+### 5. A notification is saved together with the booking, or not at all
+
+When a seat frees up, the next person on the waitlist gets it and should hear about it. Sending inside the booking request is wrong both ways: the booking can still fail after the message went out, or the message can fail after the booking was saved.
+
+- The message is written to an **outbox table in the same transaction** as the booking. If the booking is undone, so is the message.
+- A separate scheduled call (`POST /cron/tick`) sends what is waiting, so a slow push service never slows down a booking. A failed send is tried again, up to five times.
+- Two calls at once never pick the same message (`FOR UPDATE SKIP LOCKED`).
+- The limit: a crash after sending and before saving that fact would send a message twice. For "you got the seat", twice is better than never.
+
+The hosted demo has no timer calling that address, so it sends no push notifications.
+
+Code: [`push.py`](api/app/push.py) (`queue_waitlist_promotions`, `send_pending`). Tests: [`test_push_outbox.py`](api/tests/test_push_outbox.py).
+
+<details>
+<summary><b>More decisions: privacy, pagination, deleting an account, optional features</b></summary>
+
+### Privacy is a design input, not a filter at the end
+
+- **Fail private.** A note is staff-only unless explicitly shared, and re-saving a note without the flag makes it private again. An unknown role gets the member view.
+- **Filter in the query.** What a member must not see is never fetched, so a later bug in serialization cannot leak it.
+- **One rule, one place.** "Which class summaries may a member read?" lives in a single function used by the report endpoint and the timeline, with a test that the two always agree.
+- **No side channels.** On a member's timeline a class that has only a private note is omitted entirely, since even an empty entry would reveal that such a note exists. A member asking for someone else's participant gets the same 404 as for an id that does not exist.
+- Free-text fields reject NUL characters at the edge, because Postgres cannot store them and the client would otherwise get a 500.
+
+### Pagination that stays correct while data changes
+
+The timeline uses **keyset pagination** on `(starts_at, id)`, not `OFFSET`. A class added while someone scrolls cannot shift the pages and repeat an item, and page 50 costs the same as page 1. The id is a tie-breaker (tested with five classes at the same instant), and the query fetches one extra row to know whether a next page exists. Each page costs four queries however long it is, so there is no N+1.
+
+### Deleting an account without breaking the studio's records
+
+Deleting a user outright would break every report, note and RSVP that points at them. Instead the account is **anonymized in place**: same id, so foreign keys keep working, but the email becomes `deleted-<id>@deleted.invalid`, the name and password are gone and all sessions are revoked immediately. Notes *about* the person and their upcoming bookings are erased (their seat goes to the next person on the waitlist, in the same transaction). Class reports, past attendance and authored records are kept without a name. The whole policy lives in one file, `app/deletion.py`, so it can change in one place if legal advice differs.
+
+### Optional features per studio
+
+Studios switch capabilities on through a `modules` list (for example `booking`). A dependency, `require_module`, guards the routes, so a studio that never enabled booking cannot be affected by seat limits, and new modules do not touch the core.
+
+</details>
+
+## Architecture
+
+```mermaid
+flowchart LR
+    C[Client] -->|"Bearer token + X-Tenant-Id"| U[current_user<br/>verify JWT]
+    U --> T[TenantCtx<br/>membership and role]
+    T --> R[require_role / require_module]
+    R --> H[Route handler]
+    H -->|"every query filtered by tenant_id"| DB[(PostgreSQL)]
+```
+
+A modular monolith: one FastAPI app, one Postgres database, one router per area (`sessions`, `bookings`, `attendance`, `reports`, `participants`, `timeline`, ...). No queues, caches or microservices, because nothing here needs them yet. Authentication, tenant resolution and role checks are FastAPI dependencies, so a route declares what it requires in its signature and cannot forget to check.
+
+## How it is tested
+
+The API has more than 1,100 tests and runs in CI against a real Postgres, never mocks. The app has about 400 Jest tests for its pure rules, and CI also type-checks it and builds its browser version.
+
+- **Fast tests roll back.** Each test runs in a transaction that is rolled back, so tests are isolated and quick.
+- **Concurrency tests really commit.** The few tests about locks and races use separate connections and real commits.
+- **Races are made deterministic.** A barrier holds requests at the exact interleaving under test instead of hoping for timing, and a helper proves a request is *waiting on a lock* rather than sleeping.
+- **Mutation checks by hand.** For each feature the code is deliberately broken in several ways; every mutation must fail a test, and mutations that survive revealed missing tests (an off-by-one in pagination was found this way).
+- **Manual end-to-end runs.** Before milestones close, the API is exercised with hundreds of real `curl` requests against a throwaway database. That run found the NUL-character 500, an attendance loophole, and duplicate class names, all since fixed with tests.
+- Migrations are tested up, down and up again, and `alembic check` confirms models and migrations agree.
+
+## Everything else
+
+<details>
+<summary><b>What it does today</b></summary>
 
 - **Studios and roles.** One account can belong to several studios with a role in each (owner, coach, member). Roles are cumulative.
 - **Schedule.** Class types, sessions, cancellations, archiving, UTC storage with timezone-aware input only.
@@ -29,84 +148,74 @@ It is a learning project, built step by step from a written roadmap, with Claude
 
 The API is documented interactively at `/docs`, `/redoc` and `/scalar` when the server runs.
 
-## Architecture at a glance
+</details>
 
-```mermaid
-flowchart LR
-    C[Client] -->|"Bearer token + X-Tenant-Id"| U[current_user<br/>verify JWT]
-    U --> T[TenantCtx<br/>membership and role]
-    T --> R[require_role / require_module]
-    R --> H[Route handler]
-    H -->|"every query filtered by tenant_id"| DB[(PostgreSQL)]
+<details>
+<summary><b>Run it yourself</b></summary>
+
+### Requirements
+- [uv](https://docs.astral.sh/uv/getting-started/installation/) (`brew install uv`)
+- [Node.js](https://nodejs.org/) 24+ (for the app in `app/`)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (runs the local Postgres)
+
+### Database (run at the repo root)
+```bash
+docker compose up -d   # start Postgres on 127.0.0.1:5434 (data kept in a volume) and Mailpit (inbox at http://localhost:8025)
+docker compose down    # stop it (add -v to also delete the data)
 ```
 
-A modular monolith: one FastAPI app, one Postgres database, one router per area (`sessions`, `bookings`, `attendance`, `reports`, `participants`, `timeline`, ...). No queues, caches or microservices, because nothing here needs them yet. Authentication, tenant resolution and role checks are FastAPI dependencies, so a route declares what it requires in its signature and cannot forget to check.
+### API (run inside `api/`)
+```bash
+cp .env.example .env # first time only: DATABASE_URL, JWT_SECRET and CRON_SECRET (the app won't start without them)
+uv sync              # create .venv and install dependencies
+uv run fastapi dev   # run the server at http://localhost:8000 (API docs: /docs Swagger, /redoc, /scalar with dark mode)
+uv run pytest        # run tests (the database must be up)
+uv run ruff check    # lint
+uv run alembic upgrade head     # apply all migrations
+uv run alembic downgrade base  # undo all migrations
+uv run alembic current          # which revision the database is at
+uv run python -m app.seed      # create the pilot studio + owner, coach, member, and a demo second studio (safe to re-run)
+```
 
-## Design decisions
+### App (run inside `app/`)
+```bash
+npm install              # first time
+npx expo start           # dev server; i = iOS simulator, or scan the QR code with Expo Go on a phone
+npm run web:build        # the browser version, into dist/ (also runs in CI)
+npm run web:serve        # opens that build at http://localhost:8090 (the API must be running on port 8000)
+npm run typecheck        # tsc --noEmit (also runs in CI)
+npm test                 # Jest (jest-expo): the token-refresh logic (also runs in CI)
+npm run gen:api          # after changing an API route or field: refresh openapi.json and the generated types
+cp .env.example .env     # the API address; restart expo after changing it
+```
 
-### 1. Tenant isolation is enforced in three layers, and CI fails if one is skipped
+### CI
+GitHub Actions (`.github/workflows/ci.yml`) runs two jobs on every push and pull request: the API job (`ruff check` and `pytest` against a Postgres service container) and the app job (`npm ci`, `tsc --noEmit`, which also checks the typed API client, `npm test`, and `npm run web:build`). A test in the API suite fails if `app/openapi.json` is out of date.
 
-All studios share one schema; every tenant-owned row carries a `tenant_id`.
+</details>
 
-- **Request layer.** The studio comes from the `X-Tenant-Id` header, but the header is never trusted: `TenantCtx` verifies that the caller has a membership in that studio and uses *that* role. The studio is never read from a request body.
-- **Query layer.** Every query filters by the verified tenant. A session, participant or class type from another studio gets the **same 404** as one that does not exist, so ids cannot be probed.
-- **Database layer.** Cross-studio links are impossible even if application code is wrong: parent tables expose `UNIQUE (tenant_id, id)` and child tables reference the pair with composite foreign keys, so Postgres itself refuses an RSVP in studio A that points at a session in studio B.
-- **Guardrail.** A test registry lists every tenant-scoped route. A new route that is not registered, or that does not reject a member of another studio, fails CI.
+<details>
+<summary><b>Hosting and deploys</b></summary>
 
-### 2. Authentication: short-lived JWTs, rotating refresh tokens, reuse detection
+One Vercel project serves the web app at `/` and the API at `/api`, so the browser needs no CORS. Staging and production are separate environments, each with its own Neon Postgres, secrets and test inbox. Everything runs on free plans.
 
-- Access tokens are JWTs that live 15 minutes. Refresh tokens are opaque random strings, valid 30 days, and stored only as hashes.
-- Every refresh **rotates** the token. Presenting an already-used token means it was probably stolen, so the whole token family is revoked and both the thief and the owner must log in again.
-- Concurrent refreshes of one account could each pass the check and fork a family, so a row lock on the user serializes them (tested with real concurrent transactions).
-- Passwords use argon2, run in a thread pool so the deliberately slow hash does not block the event loop. Unknown email, wrong password and no password all return the identical 401, and a dummy hash is verified for unknown emails so response time does not reveal which emails exist.
+A merge to `master` deploys by itself (`.github/workflows/deploy.yml`, called by `ci.yml` once its two jobs pass):
 
-### 3. A race condition, proved first and then fixed
+1. **Staging** ([aretigo-staging.vercel.app](https://aretigo-staging.vercel.app), only for the project's Vercel account): run the migrations, upload the new version, check its page, its API and a login on its own address, then point the staging address at it.
+2. **Production** ([app.aretigo.com](https://app.aretigo.com)): waits for an approval on the run's page in Actions, then does the same. Approve only the newest run: an older one would bring its older code back.
 
-Two people booking the last seat could both succeed: both count the seats, both see one free, both insert. No `if` in application code can close that gap.
+A failed step stops everything after it, and the public address stays where it was. The migrations run while the old version is still serving, so a migration only adds; removing a column or table comes in a later merge. That also keeps the previous version working after a rollback, which moves the code back but not the database:
+```bash
+npx vercel ls aretigo-app --environment production   # the versions Vercel kept
+npx vercel rollback <deployment-url>                 # production goes back to that one in seconds; the next approved deploy moves it forward again
+```
+Each GitHub environment (`staging`, `production`) accepts only `master` and holds three secrets: `VERCEL_TOKEN` (limited to this project), `VERCEL_BYPASS` (opens addresses that ask for a Vercel login) and `DATABASE_URL` (the direct address, not the pooled one).
 
-1. A test reproduced it deterministically using a barrier that holds both requests between the check and the write. It was committed as a strict expected-failure, so the bug was documented in the suite.
-2. The fix locks the session row (`SELECT ... FOR NO KEY UPDATE`) before counting, so the second request waits and then sees the committed result. The test flipped to passing.
-3. The lock is *no key* on purpose: it excludes other changers (RSVPs, capacity edits, cancellation) but not plain attendance inserts that merely reference the row through a foreign key. A test checks that attendance is not blocked while a booking holds the lock.
-4. The mirror-image bug, two simultaneous cancellations leaving a seat empty while someone waits, has its own test.
+The demo logins are shared, so the emails in `DEMO_ACCOUNTS` (a JSON list, empty everywhere else) cannot change their password or email, be deleted, change role, or leave or be removed from a studio: the API answers `403 demo_account`.
 
-### 4. Privacy is a design input, not a filter at the end
+Every night (01:17 UTC) `.github/workflows/reset-demo.yml` wipes the production demo and fills it again with classes around today, which takes under a minute and signs everyone out. To do it by hand: Actions → Reset the demo → Run workflow, or `gh workflow run reset-demo.yml`. It needs the repository secret `DEMO_DATABASE_URL` (the direct address of production's `aretigo_showcase`).
 
-- **Fail private.** A note is staff-only unless explicitly shared, and re-saving a note without the flag makes it private again. An unknown role gets the member view.
-- **Filter in the query.** What a member must not see is never fetched, so a later bug in serialization cannot leak it.
-- **One rule, one place.** "Which class summaries may a member read?" lives in a single function used by the report endpoint and the timeline, with a test that the two always agree.
-- **No side channels.** On a member's timeline a class that has only a private note is omitted entirely, since even an empty entry would reveal that such a note exists. A member asking for someone else's participant gets the same 404 as for an id that does not exist.
-- Free-text fields reject NUL characters at the edge, because Postgres cannot store them and the client would otherwise get a 500.
-
-### 5. Pagination that stays correct while data changes
-
-The timeline uses **keyset pagination** on `(starts_at, id)`, not `OFFSET`. A class added while someone scrolls cannot shift the pages and repeat an item, and page 50 costs the same as page 1. The id is a tie-breaker (tested with five classes at the same instant), and the query fetches one extra row to know whether a next page exists. Each page costs four queries however long it is, so there is no N+1.
-
-### 6. Deleting an account without breaking the studio's records
-
-Deleting a user outright would break every report, note and RSVP that points at them. Instead the account is **anonymized in place**: same id, so foreign keys keep working, but the email becomes `deleted-<id>@deleted.invalid`, the name and password are gone and all sessions are revoked immediately. Notes *about* the person and their upcoming bookings are erased (their seat goes to the next person on the waitlist, in the same transaction). Class reports, past attendance and authored records are kept without a name. The whole policy lives in one file, `app/deletion.py`, so it can change in one place if legal advice differs.
-
-### 7. Optional features per studio
-
-Studios switch capabilities on through a `modules` list (for example `booking`). A dependency, `require_module`, guards the routes, so a studio that never enabled booking cannot be affected by seat limits, and new modules do not touch the core.
-
-### 8. Time
-
-Times are stored in UTC. The API rejects timestamps without an offset instead of guessing a timezone, and returns UTC. Studios carry their own timezone for display.
-
-## How it is tested
-
-The API has about 1,000 tests and runs in CI against a real Postgres, never mocks. The app has about 400 Jest tests for its pure rules, and CI also type-checks it and builds its browser version.
-
-- **Fast tests roll back.** Each test runs in a transaction that is rolled back, so tests are isolated and quick.
-- **Concurrency tests really commit.** The few tests about locks and races use separate connections and real commits.
-- **Races are made deterministic.** A barrier holds requests at the exact interleaving under test instead of hoping for timing, and a helper proves a request is *waiting on a lock* rather than sleeping.
-- **Mutation checks by hand.** For each feature the code is deliberately broken in several ways; every mutation must fail a test, and mutations that survive revealed missing tests (an off-by-one in pagination was found this way).
-- **Manual end-to-end runs.** Before milestones close, the API is exercised with hundreds of real `curl` requests against a throwaway database. That run found the NUL-character 500, an attendance loophole, and duplicate class names, all since fixed with tests.
-- Migrations are tested up, down and up again, and `alembic check` confirms models and migrations agree.
-
-## Roadmap
-
-The coaching core, the Expo app (schedule, booking, attendance, reports, timelines, weekly classes, groups, Hebrew and right-to-left) and the studio screens are built. The app also runs in a browser, hosted on Vercel and Neon (see [Hosting](#hosting)). The demo resets itself every night. Next: deploy from CI.
+</details>
 
 <details>
 <summary><b>Project structure</b></summary>
@@ -115,6 +224,7 @@ The coaching core, the Expo app (schedule, booking, attendance, reports, timelin
 .github/workflows/ci.yml     CI: ruff + pytest for the API; tsc, Jest and the web build for the app, on every push and pull request
 .github/workflows/deploy.yml puts staging, then (after an approval) production, on the merged commit; called by ci.yml
 .github/workflows/reset-demo.yml  wipes the production demo and fills it again: every night, or by hand
+.github/images/              the screenshots in this README
 docker-compose.yml           local Postgres (port 5434) and Mailpit, a fake mail server (SMTP 1025, inbox at http://localhost:8025)
 vercel.json                  the hosted version: the web app at /, the API at /api, in Frankfurt
 .vercelignore                what a deploy may upload: only app/ and api/, never secrets or phone builds
@@ -189,60 +299,14 @@ api/                         FastAPI backend (Python, managed with uv)
 
 </details>
 
-## Requirements
-- [uv](https://docs.astral.sh/uv/getting-started/installation/) (`brew install uv`)
-- [Node.js](https://nodejs.org/) 24+ (for the app in `app/`)
-- [Docker Desktop](https://www.docker.com/products/docker-desktop/) (runs the local Postgres)
+## What comes next
 
-## Database commands (run at the repo root)
-```bash
-docker compose up -d   # start Postgres on 127.0.0.1:5434 (data kept in a volume) and Mailpit (inbox at http://localhost:8025)
-docker compose down    # stop it (add -v to also delete the data)
-```
+The product is finished as a demo. Before a real studio could use it, it would need:
 
-## API commands (run inside `api/`)
-```bash
-cp .env.example .env # first time only: DATABASE_URL, JWT_SECRET and CRON_SECRET (the app won't start without them)
-uv sync              # create .venv and install dependencies
-uv run fastapi dev   # run the server at http://localhost:8000 (API docs: /docs Swagger, /redoc, /scalar with dark mode)
-uv run pytest        # run tests (the database must be up)
-uv run ruff check    # lint
-uv run alembic upgrade head     # apply all migrations
-uv run alembic downgrade base  # undo all migrations
-uv run alembic current          # which revision the database is at
-uv run python -m app.seed      # create the pilot studio + owner, coach, member, and a demo second studio (safe to re-run)
-```
+- its own environment on paid plans that do not sleep, with the timer that sends notifications
+- a real email provider, and a limit on password-reset requests
+- daily backups, with a restore actually tried
+- a check of a new studio owner's email
+- the app in the App Store and Google Play
 
-## App commands (run inside `app/`)
-```bash
-npm install              # first time
-npx expo start           # dev server; i = iOS simulator, or scan the QR code with Expo Go on a phone
-npm run web:build        # the browser version, into dist/ (also runs in CI)
-npm run web:serve        # opens that build at http://localhost:8090 (the API must be running on port 8000)
-npm run typecheck        # tsc --noEmit (also runs in CI)
-npm test                 # Jest (jest-expo): the token-refresh logic (also runs in CI)
-npm run gen:api          # after changing an API route or field: refresh openapi.json and the generated types
-cp .env.example .env     # the API address; restart expo after changing it
-```
-
-## CI
-GitHub Actions (`.github/workflows/ci.yml`) runs two jobs on every push and pull request: the API job (`ruff check` and `pytest` against a Postgres service container) and the app job (`npm ci`, `tsc --noEmit`, which also checks the typed API client, `npm test`, and `npm run web:build`). A test in the API suite fails if `app/openapi.json` is out of date.
-
-## Hosting
-One Vercel project serves the web app at `/` and the API at `/api`, so the browser needs no CORS. Staging and production are separate environments, each with its own Neon Postgres, secrets and test inbox. Everything runs on free plans.
-
-A merge to `master` deploys by itself (`.github/workflows/deploy.yml`, called by `ci.yml` once its two jobs pass):
-
-1. **Staging** ([aretigo-staging.vercel.app](https://aretigo-staging.vercel.app), only for the project's Vercel account): run the migrations, upload the new version, check its page, its API and a login on its own address, then point the staging address at it.
-2. **Production** ([app.aretigo.com](https://app.aretigo.com)): waits for an approval on the run's page in Actions, then does the same. Approve only the newest run: an older one would bring its older code back.
-
-A failed step stops everything after it, and the public address stays where it was. The migrations run while the old version is still serving, so a migration only adds; removing a column or table comes in a later merge. That also keeps the previous version working after a rollback, which moves the code back but not the database:
-```bash
-npx vercel ls aretigo-app --environment production   # the versions Vercel kept
-npx vercel rollback <deployment-url>                 # production goes back to that one in seconds; the next approved deploy moves it forward again
-```
-Each GitHub environment (`staging`, `production`) accepts only `master` and holds three secrets: `VERCEL_TOKEN` (limited to this project), `VERCEL_BYPASS` (opens addresses that ask for a Vercel login) and `DATABASE_URL` (the direct address, not the pooled one).
-
-The demo logins are shared, so the emails in `DEMO_ACCOUNTS` (a JSON list, empty everywhere else) cannot change their password or email, be deleted, change role, or leave or be removed from a studio: the API answers `403 demo_account`.
-
-Every night (01:17 UTC) `.github/workflows/reset-demo.yml` wipes the production demo and fills it again with classes around today, which takes under a minute and signs everyone out. To do it by hand: Actions → Reset the demo → Run workflow, or `gh workflow run reset-demo.yml`. It needs the repository secret `DEMO_DATABASE_URL` (the direct address of production's `aretigo_showcase`).
+Payments, chat and belt ranks are left out on purpose: each is a project of its own.
