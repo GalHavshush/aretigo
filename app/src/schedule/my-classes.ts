@@ -14,8 +14,7 @@ export function splitByNow(items: TimelineEntry[], now: number) {
 }
 
 /** The two numbers on top: classes attended and notes shared with the person (in a class or outside one), this calendar month. */
-// ponytail: counted over the pages loaded so far (the newest 20 classes); upgrade to a server count if a
-// busy member's month spills past the first page.
+// Counted over the pages loaded so far, which always reach back past this month (`loadedEnough`).
 export function monthStats(items: TimelineEntry[], now: number, timeZone: string, outside: { created_at: string }[] = []) {
   const month = monthOf(now, timeZone);
   const mine = items.filter((e) => monthOf(Date.parse(e.starts_at), timeZone) === month);

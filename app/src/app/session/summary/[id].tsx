@@ -25,9 +25,9 @@ export default function ClassSummary() {
   const insets = useSafeAreaInsets();
   const t = useT();
   const now = useNow(60_000);
-  const timeline = useTimeline(studio.participantId as string);
-  // ponytail: found among the pages loaded, the newest 20 classes; a class further back shows as not
-  // available. Upgrade to a fetch by session id if members reach that far.
+  const timeline = useTimeline(studio.participantId as string, id);
+  // ponytail: loads pages of 50 until it meets the class; upgrade to a fetch by session id if
+  // members have years of history.
   const entry = timeline.status === "ready" ? timeline.items.find((e) => e.session_id === id) : undefined;
 
   if (!entry) {
