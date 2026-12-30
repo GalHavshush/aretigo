@@ -48,3 +48,18 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run web:build
+
+  staging:
+    needs: [test, app]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: staging
+    secrets: inherit
+
+  production:
+    needs: staging
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: production
+    secrets: inherit
