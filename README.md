@@ -113,6 +113,7 @@ The coaching core, the Expo app (schedule, booking, attendance, reports, timelin
 
 ```
 .github/workflows/ci.yml     CI: ruff + pytest for the API; tsc, Jest and the web build for the app, on every push and pull request
+.github/workflows/deploy.yml puts staging, then (after an approval) production, on the merged commit; called by ci.yml
 .github/workflows/reset-demo.yml  wipes the production demo and fills it again: every night, or by hand
 docker-compose.yml           local Postgres (port 5434) and Mailpit, a fake mail server (SMTP 1025, inbox at http://localhost:8025)
 vercel.json                  the hosted version: the web app at /, the API at /api, in Frankfurt
@@ -228,12 +229,19 @@ cp .env.example .env     # the API address; restart expo after changing it
 GitHub Actions (`.github/workflows/ci.yml`) runs two jobs on every push and pull request: the API job (`ruff check` and `pytest` against a Postgres service container) and the app job (`npm ci`, `tsc --noEmit`, which also checks the typed API client, `npm test`, and `npm run web:build`). A test in the API suite fails if `app/openapi.json` is out of date.
 
 ## Hosting
-One Vercel project serves the web app at `/` and the API at `/api`, so the browser needs no CORS. Staging and production are separate environments, each with its own Neon Postgres, secrets and test inbox. Everything runs on free plans. Deploys are by hand for now, from the repo root:
+One Vercel project serves the web app at `/` and the API at `/api`, so the browser needs no CORS. Staging and production are separate environments, each with its own Neon Postgres, secrets and test inbox. Everything runs on free plans.
+
+A merge to `master` deploys by itself (`.github/workflows/deploy.yml`, called by `ci.yml` once its two jobs pass):
+
+1. **Staging** ([aretigo-staging.vercel.app](https://aretigo-staging.vercel.app), only for the project's Vercel account): run the migrations, upload the new version, check its page, its API and a login on its own address, then point the staging address at it.
+2. **Production** ([app.aretigo.com](https://app.aretigo.com)): waits for an approval on the run's page in Actions, then does the same. Approve only the newest run: an older one would bring its older code back.
+
+A failed step stops everything after it, and the public address stays where it was. The migrations run while the old version is still serving, so a migration only adds; removing a column or table comes in a later merge. That also keeps the previous version working after a rollback, which moves the code back but not the database:
 ```bash
-npx vercel deploy --environment preview --yes   # staging
-npx vercel deploy --prod --yes                  # production
+npx vercel ls aretigo-app --environment production   # the versions Vercel kept
+npx vercel rollback <deployment-url>                 # production goes back to that one in seconds; the next approved deploy moves it forward again
 ```
-Migrations are run first, by hand, against that environment's direct (not pooled) database address.
+Each GitHub environment (`staging`, `production`) accepts only `master` and holds three secrets: `VERCEL_TOKEN` (limited to this project), `VERCEL_BYPASS` (opens addresses that ask for a Vercel login) and `DATABASE_URL` (the direct address, not the pooled one).
 
 The demo logins are shared, so the emails in `DEMO_ACCOUNTS` (a JSON list, empty everywhere else) cannot change their password or email, be deleted, change role, or leave or be removed from a studio: the API answers `403 demo_account`.
 

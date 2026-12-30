@@ -1,0 +1,69 @@
+name: Deploy
+
+# Puts one environment on this commit. `ci.yml` calls it twice: staging, then production.
+# The new version is checked on its own address first; the public one moves to it only if that passes.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+env:
+  VERCEL: npx --yes vercel@69.11.1
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Holds the secrets below, lets in only `master`, and for production waits for an approval.
+    environment: ${{ inputs.environment }}
+    concurrency: deploy-${{ inputs.environment }} # one at a time
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }} # can touch this one project only
+      VERCEL_ORG_ID: team_jL1h6inJvapvVxUw51nZjRoi
+      VERCEL_PROJECT_ID: prj_JLl20s1vcjJMjZDdWhnZgDenxfyZ
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.0 # exact: setup-uv has no floating major tag
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Before the code, so the old version runs on the new tables for a few minutes: only add in a
+      # migration, and remove in a later one.
+      - name: Migrate the database
+        working-directory: api
+        run: uv run --locked --no-dev alembic upgrade head
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }} # the direct address, not the pooled one
+          CRON_SECRET: not-used-by-migrations
+          JWT_SECRET: not-used-by-migrations
+
+      - name: Deploy, without visitors
+        run: |
+          url=$($VERCEL deploy --yes $FLAGS)
+          echo "URL=$url" >> "$GITHUB_ENV"
+        env:
+          FLAGS: ${{ inputs.environment == 'production' && '--environment production --skip-domain' || '--environment preview' }}
+
+      - name: Check the page, the API and a login
+        run: |
+          check() { curl --fail-with-body --silent --show-error --retry 3 --max-time 60 --header "x-vercel-protection-bypass: $BYPASS" "$@"; }
+          check "$URL/" | grep 'id="root"' > /dev/null
+          check "$URL/api/health"
+          check "$URL/api/auth/login" --output /dev/null --json '{"email": "larkspur-owner", "password": "showcase-pass"}'
+        env:
+          BYPASS: ${{ secrets.VERCEL_BYPASS }} # opens addresses that otherwise ask for a Vercel login
+
+      - name: Move aretigo-staging.vercel.app to it
+        if: inputs.environment == 'staging'
+        run: $VERCEL alias set "$URL" aretigo-staging.vercel.app
+
+      # `promote` also ends a rollback, after which Vercel no longer moves the address by itself.
+      - name: Move app.aretigo.com to it
+        if: inputs.environment == 'production'
+        run: $VERCEL promote "$URL" --yes
