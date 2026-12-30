@@ -1,0 +1,35 @@
+name: Reset the demo
+
+# WIPES the production demo and fills it again, with classes around today. Every night, and by hand
+# (Actions > Reset the demo > Run workflow), for example before an interview.
+on:
+  schedule:
+    - cron: "17 1 * * *" # UTC: 03:17 in Israel, 04:17 in summer. Not on the hour, when GitHub is busiest.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency: reset-demo # one at a time: a second run waits
+
+jobs:
+  reset:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.3.0 # exact: setup-uv has no floating major tag
+      - run: uv sync --locked --no-dev
+      # One transaction: if it fails, the old data stays.
+      - run: uv run --no-dev python scripts/seed_showcase.py
+        env:
+          DATABASE_URL: ${{ secrets.DEMO_DATABASE_URL }}
+      # The site itself still lets a handed-out login in.
+      - name: Log in to the demo
+        run: >-
+          curl --fail-with-body --silent --show-error --output /dev/null --retry 3 --max-time 60
+          https://app.aretigo.com/api/auth/login --json
+          '{"email": "larkspur-owner", "password": "showcase-pass"}'

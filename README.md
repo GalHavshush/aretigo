@@ -106,13 +106,14 @@ The API has about 1,000 tests and runs in CI against a real Postgres, never mock
 
 ## Roadmap
 
-The coaching core, the Expo app (schedule, booking, attendance, reports, timelines, weekly classes, groups, Hebrew and right-to-left) and the studio screens are built. The app also runs in a browser, hosted on Vercel and Neon (see [Hosting](#hosting)). Next: reset the demo every night, and deploy from CI.
+The coaching core, the Expo app (schedule, booking, attendance, reports, timelines, weekly classes, groups, Hebrew and right-to-left) and the studio screens are built. The app also runs in a browser, hosted on Vercel and Neon (see [Hosting](#hosting)). The demo resets itself every night. Next: deploy from CI.
 
 <details>
 <summary><b>Project structure</b></summary>
 
 ```
 .github/workflows/ci.yml     CI: ruff + pytest for the API; tsc, Jest and the web build for the app, on every push and pull request
+.github/workflows/reset-demo.yml  wipes the production demo and fills it again: every night, or by hand
 docker-compose.yml           local Postgres (port 5434) and Mailpit, a fake mail server (SMTP 1025, inbox at http://localhost:8025)
 vercel.json                  the hosted version: the web app at /, the API at /api, in Frankfurt
 .vercelignore                what a deploy may upload: only app/ and api/, never secrets or phone builds
@@ -178,7 +179,7 @@ api/                         FastAPI backend (Python, managed with uv)
 │   └── versions/            one file per schema change
 ├── tests/
 │   ├── conftest.py          test database, migrated_db, client, real-commit and two-studio fixtures
-│   └── test_*.py            config, health, mailer, invites, invite_accept, invite_preview, password_reset_request, password_reset_confirm, profile, email_change, members, members_remove, password_rules, migrations, users, tenants, memberships, seed, security, auth, deps, me, refresh_tokens, logout, refresh, token_families, reuse_detection, tenant_ctx, tenant_isolation, class_types, participants, sessions, rsvps, attendance, modules, tenant_update, capacity, waitlist, booking_race (concurrency and the session row lock), same_studio_links, reports, notes (incl. sharing), report_summaries, report_queue, timeline, series, series_generation, series_edit, series_end, standalone_notes, series_races (edit, extend, end and delete against requests in flight), session_delete, series_delete, account_deletion, studios, nul_characters, seed_demo, session_detail, login_rate_limit, openapi_snapshot, docs
+│   └── test_*.py            config, health, mailer, invites, invite_accept, invite_preview, password_reset_request, password_reset_confirm, profile, email_change, members, members_remove, password_rules, migrations, users, tenants, memberships, seed, seed_showcase, security, auth, deps, me, refresh_tokens, logout, refresh, token_families, reuse_detection, tenant_ctx, tenant_isolation, class_types, participants, sessions, rsvps, attendance, modules, tenant_update, capacity, waitlist, booking_race (concurrency and the session row lock), same_studio_links, reports, notes (incl. sharing), report_summaries, report_queue, timeline, series, series_generation, series_edit, series_end, standalone_notes, series_races (edit, extend, end and delete against requests in flight), session_delete, series_delete, account_deletion, studios, nul_characters, seed_demo, session_detail, login_rate_limit, openapi_snapshot, docs
 ├── alembic.ini
 ├── .python-version          the Python version, the same on every machine, in CI and in the cloud
 ├── pyproject.toml           dependencies and tool settings
@@ -235,3 +236,5 @@ npx vercel deploy --prod --yes                  # production
 Migrations are run first, by hand, against that environment's direct (not pooled) database address.
 
 The demo logins are shared, so the emails in `DEMO_ACCOUNTS` (a JSON list, empty everywhere else) cannot change their password or email, be deleted, change role, or leave or be removed from a studio: the API answers `403 demo_account`.
+
+Every night (01:17 UTC) `.github/workflows/reset-demo.yml` wipes the production demo and fills it again with classes around today, which takes under a minute and signs everyone out. To do it by hand: Actions → Reset the demo → Run workflow, or `gh workflow run reset-demo.yml`. It needs the repository secret `DEMO_DATABASE_URL` (the direct address of production's `aretigo_showcase`).

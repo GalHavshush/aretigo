@@ -1,4 +1,5 @@
-"""Two realistic studios (one English, one Hebrew) for the website screenshots.
+"""Two realistic studios (one English, one Hebrew) for the website screenshots and the hosted demo,
+which `.github/workflows/reset-demo.yml` refills every night.
 
 Run against the THROWAWAY database only; it wipes every table first:
 
@@ -15,6 +16,7 @@ import asyncio
 import os
 import random
 import sys
+import uuid
 from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
@@ -525,17 +527,22 @@ async def seed_studio(
     db.add_all([adults, teens])
     await db.flush()
 
+    # The big tables get their ids here, not from the database, so SQLAlchemy sends many rows in one trip.
+    # From GitHub to Neon that is seconds instead of minutes, and the wipe locks everyone out meanwhile.
     # people: staff first, then members (the last ~15% are teens)
     staff = data["people"]
     members = make_names(lang, rng, member_count)
     users, roles = {}, {}
     for email, name, role in staff + [(e, n, "member") for n, e in members]:
-        user = User(email=email, name=name, password_hash=password_hash, locale=lang)
+        user = User(
+            id=uuid.uuid4(), email=email, name=name, password_hash=password_hash, locale=lang
+        )
         db.add(user)
         users[email], roles[email] = user, role
     await db.flush()
     db.add_all(
-        Membership(tenant_id=tenant.id, user_id=u.id, role=roles[e]) for e, u in users.items()
+        Membership(id=uuid.uuid4(), tenant_id=tenant.id, user_id=u.id, role=roles[e])
+        for e, u in users.items()
     )
 
     teen_from = int(len(members) * 0.85)
@@ -543,7 +550,13 @@ async def seed_studio(
     participants = {}
     for email, user in users.items():
         group = teens if email in teen_emails else adults
-        p = Participant(tenant_id=tenant.id, user_id=user.id, name=user.name, group_id=group.id)
+        p = Participant(
+            id=uuid.uuid4(),
+            tenant_id=tenant.id,
+            user_id=user.id,
+            name=user.name,
+            group_id=group.id,
+        )
         db.add(p)
         participants[email] = p
     await db.flush()
@@ -590,6 +603,7 @@ async def seed_studio(
                 rng.choice(data["types"][key][6]) if rng.random() < 0.6 and starts > now else None
             )
             s = ClassSession(
+                id=uuid.uuid4(),
                 tenant_id=tenant.id,
                 class_type_id=ct.id,
                 coach_id=coach.id,
@@ -598,6 +612,9 @@ async def seed_studio(
                 preview=preview,
                 capacity=cap,
                 series_id=series.id,
+                series_slot=starts,
+                status="scheduled",  # these two are the defaults: spelled out, nothing has to be read back
+                is_overridden=False,
             )
             db.add(s)
             sessions.append((s, key, cap, starts < now))
@@ -675,6 +692,7 @@ async def seed_studio(
                 if rng.random() < 0.7:
                     db.add(
                         ParticipantNote(
+                            id=uuid.uuid4(),
                             tenant_id=tenant.id,
                             participant_id=p.id,
                             session_id=s.id,
@@ -696,7 +714,7 @@ async def main() -> None:
     engine = create_async_engine(url)
     password_hash = hash_password(PASSWORD)
     async with AsyncSession(engine) as db, db.begin():
-        await db.execute(text("TRUNCATE users, tenants RESTART IDENTITY CASCADE"))
+        await db.execute(text("TRUNCATE users, tenants, login_attempts RESTART IDENTITY CASCADE"))
         for lang, data, count in (("en", EN, 60), ("he", HE, 60)):
             tenant, people, sessions = await seed_studio(db, lang, data, count, password_hash)
             print(f"{tenant.name}: {people} people, {sessions} sessions")
