@@ -23,7 +23,9 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    loadChoice(getLocales().map((l) => l.languageCode))
+    // Only a browser has an address to read; the router drops the `?lang` when it moves to the first screen.
+    const asked = Platform.OS === "web" ? new URLSearchParams(window.location.search).get("lang") : null;
+    loadChoice(getLocales().map((l) => l.languageCode), asked)
       .then((choice) => {
         startPage(choice, isRtl(choice));
         setState(choice);
