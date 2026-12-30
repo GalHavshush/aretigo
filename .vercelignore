@@ -1,0 +1,16 @@
+# What a deploy uploads: only the two parts, never local secrets or phone builds.
+/*
+!/vercel.json
+!/api
+!/app
+.env
+.env.*
+.*_cache
+__pycache__
+.venv
+node_modules
+/api/tests
+/app/.expo
+/app/android
+/app/dist
+/app/ios

@@ -18,7 +18,7 @@ import sys
 from datetime import UTC, datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import text
+from sqlalchemy import make_url, text
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -516,6 +516,7 @@ async def seed_studio(
         slug=data["studio"]["slug"],
         timezone=data["studio"]["tz"],
         modules=["booking"],
+        default_locale=lang,  # the language its emails are written in
     )
     db.add(tenant)
     await db.flush()
@@ -529,7 +530,7 @@ async def seed_studio(
     members = make_names(lang, rng, member_count)
     users, roles = {}, {}
     for email, name, role in staff + [(e, n, "member") for n, e in members]:
-        user = User(email=email, name=name, password_hash=password_hash)
+        user = User(email=email, name=name, password_hash=password_hash, locale=lang)
         db.add(user)
         users[email], roles[email] = user, role
     await db.flush()
@@ -689,7 +690,8 @@ async def seed_studio(
 
 async def main() -> None:
     url = os.environ.get("DATABASE_URL", "")
-    if not url.endswith(f"/{DB_NAME}"):
+    # The name itself, not the end of the address: Neon's ends with `?ssl=require`.
+    if not url or make_url(url).database != DB_NAME:
         sys.exit(f"Refusing to run: DATABASE_URL must point at the throwaway '{DB_NAME}' database.")
     engine = create_async_engine(url)
     password_hash = hash_password(PASSWORD)

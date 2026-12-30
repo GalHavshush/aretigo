@@ -30,7 +30,9 @@ from app.studios import router as studios_router
 from app.tenant import router as tenant_router
 from app.timeline import router as timeline_router
 
-app = FastAPI(title="Aretigo API")
+# The live site serves the web app at `/` and this API at `/api` (`vercel.json`), and the path arrives
+# with that prefix still on it. With `root_path` every route answers both with and without the prefix.
+app = FastAPI(title="Aretigo API", root_path="/api")
 app.include_router(auth_router)  # getting a token: login
 app.include_router(me_router)  # the logged-in user's own data
 app.include_router(push_tokens_router)  # the phone's Expo push token
