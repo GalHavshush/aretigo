@@ -59,9 +59,9 @@ Code: [`bookings.py`](api/app/bookings.py). Tests: [`test_booking_race.py`](api/
 
 ### 4. A weekly class at 18:00 stays at 18:00 when the clocks change
 
-Times are stored in UTC, but "every Tuesday at 18:00" is a time on the studio's wall, and its UTC time moves twice a year. Adding seven days to a UTC timestamp would shift the class by an hour.
+Times are stored in UTC, but "every Tuesday at 18:00" is a time on the studio's wall clock, and its UTC time moves twice a year. Adding seven days to a UTC timestamp would shift the class by an hour.
 
-- A weekly class stores its **rule**: a weekday, a start time and the studio's timezone. Each date is combined with that start time in the studio's timezone first, and only then turned into UTC.
+- A weekly class stores its **rule**: a weekday and a start time. Each date is combined with that start time in the studio's timezone first, and only then turned into UTC.
 - A time the clocks skip lands an hour later. A time that happens twice uses the first one.
 - Filling in the next four weeks is safe to repeat: a unique constraint on the class's place in the series means that a class someone moved or cancelled by hand is left alone.
 - The API rejects timestamps without an offset instead of guessing a timezone.
