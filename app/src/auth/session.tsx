@@ -7,11 +7,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Platform } from "react-native";
 
 import { api, setAccessToken, setSessionExpiredListener, setTenantId } from "@/api/client";
 import type { components } from "@/api/schema";
 
 import { deleteOutcome, type DeleteOutcome } from "./delete-account";
+import { demoLogin } from "./demo";
 import { leaveOutcome, type LeaveOutcome } from "./leave-studio";
 import { profileOutcome, type ProfileOutcome } from "./profile";
 import { studioOutcome, type StudioChange, type StudioOutcome } from "@/studio/details";
@@ -137,11 +139,18 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // Restore the session at app start: stored token, then ask the API who it belongs to.
+  // A demo button of the website comes first: it replaces whoever was signed in, so switching roles is one click.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       let me: Me | null = null;
       try {
+        const demo = Platform.OS === "web" ? demoLogin(window.location.search) : null;
+        if (demo) {
+          await Promise.all([clearTokens(), clearTenantId()]);
+          const { data } = await api.POST("/auth/login", { body: demo });
+          if (data) await saveTokens({ access: data.access_token, refresh: data.refresh_token });
+        }
         const tokens = await loadTokens();
         if (tokens) {
           setAccessToken(tokens.access);
