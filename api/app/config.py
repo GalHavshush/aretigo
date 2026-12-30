@@ -39,11 +39,12 @@ class Settings(BaseSettings):
     # And for the mail that confirms a new email address (step 58b).
     email_change_link_base: str = "aretigo://confirm-email"
     # The legal documents people agree to when they join (step 55): the pages live online, one source of
-    # truth, and the app only links to them. Change the text there, then change `legal_version` here:
-    # older sign-ups keep the version they agreed to, new ones must agree to the current one.
-    legal_version: str = "2026-11-draft"
-    terms_url: str = "https://example.com/terms"
-    privacy_url: str = "https://example.com/privacy"
+    # truth (`legal/` in the website's repo), and the app only links to them. Change the text there, then
+    # change `legal_version` here: older sign-ups keep the version they agreed to, new ones must agree
+    # to the current one.
+    legal_version: str = "2026-12-demo"
+    terms_url: str = "https://www.aretigo.com/legal/#terms"
+    privacy_url: str = "https://www.aretigo.com/legal/#privacy"
     # The logins of the public demo, as a JSON list of emails. Everyone shares them, so nothing that would
     # lock the next visitor out is allowed on them (`refuse_if_demo` in deps.py). Empty outside the demo.
     demo_accounts: list[str] = []
