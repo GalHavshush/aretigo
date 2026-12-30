@@ -6,6 +6,7 @@ const t = makeTranslator("en");
 
 test("each refusal of the server has its own outcome", () => {
   expect(deleteOutcome(403, "invalid_password")).toBe("wrongPassword");
+  expect(deleteOutcome(403, "demo_account")).toBe("demo");
   expect(deleteOutcome(409, "transfer_ownership_first")).toBe("ownerFirst");
   expect(deleteOutcome(409, "coach_has_upcoming_classes")).toBe("coachFirst");
   expect(deleteOutcome(409, "reauthentication_unavailable")).toBe("noPassword");
@@ -22,7 +23,7 @@ test("a status or code it does not know is a plain error, never a wrong password
 test("a success has no message and every failure has its own", () => {
   expect(deleteMessage(t, "ok")).toBeNull();
 
-  const failures = ["wrongPassword", "ownerFirst", "coachFirst", "noPassword", "unreachable", "error"] as const;
+  const failures = ["wrongPassword", "ownerFirst", "coachFirst", "noPassword", "demo", "unreachable", "error"] as const;
   const messages = failures.map((o) => deleteMessage(t, o));
 
   expect(messages.every((m) => m && m.length > 0)).toBe(true);

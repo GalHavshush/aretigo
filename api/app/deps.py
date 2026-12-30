@@ -9,6 +9,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.config import get_settings
 from app.db import get_session
 from app.models import Membership, Tenant, User
 from app.security import decode_access_token
@@ -50,6 +51,13 @@ async def current_user(
 
 # Endpoints write `user: CurrentUser` to require a logged-in user.
 CurrentUser = Annotated[User, Depends(current_user)]
+
+
+def refuse_if_demo(user: User) -> None:
+    """`403 demo_account` for a shared login of the public demo (`DEMO_ACCOUNTS`). Called before
+    anything that would lock the next visitor out of it."""
+    if user.email in get_settings().demo_accounts:
+        raise HTTPException(status_code=403, detail="demo_account")
 
 
 @dataclass(frozen=True)

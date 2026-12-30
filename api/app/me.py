@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import TokenResponse, issue_refresh_token, lock_user, revoke_all_families
 from app.db import get_session
 from app.deletion import delete_account
-from app.deps import CurrentUser
+from app.deps import CurrentUser, refuse_if_demo
 from app.models import Membership, Participant, Tenant, User
 from app.password_rules import password_problem
 from app.security import create_access_token, hash_password, verify_password
@@ -141,8 +141,10 @@ async def change_password(
     the answer so the person stays signed in here. A wrong current password is
     `403 invalid_password`; an account without a password cannot be confirmed
     (`409 reauthentication_unavailable`); a new password that breaks the rules is `422` with the
-    code from `password_rules.py`, and `422 password_unchanged` when it equals the current one.
+    code from `password_rules.py`, and `422 password_unchanged` when it equals the current one. A
+    shared login of the public demo is `403 demo_account`.
     """
+    refuse_if_demo(user)
     if user.password_hash is None:
         raise HTTPException(status_code=409, detail="reauthentication_unavailable")
     # Argon2 is deliberately slow: off the event loop, as login does.
@@ -183,7 +185,9 @@ async def delete_me(
     confirmed yet (`409 reauthentication_unavailable`; Google/Apple accounts, step 53); the only
     owner of a studio that still has other members gets `409 transfer_ownership_first`, and a coach
     with an upcoming class or a running series (in any studio) gets `409 coach_has_upcoming_classes`.
+    A shared login of the public demo is `403 demo_account`.
     """
+    refuse_if_demo(user)
     if user.password_hash is None:
         raise HTTPException(status_code=409, detail="reauthentication_unavailable")
     # Argon2 is deliberately slow: run it off the event loop, as login does.

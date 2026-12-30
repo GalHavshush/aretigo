@@ -44,6 +44,9 @@ class Settings(BaseSettings):
     legal_version: str = "2026-11-draft"
     terms_url: str = "https://example.com/terms"
     privacy_url: str = "https://example.com/privacy"
+    # The logins of the public demo, as a JSON list of emails. Everyone shares them, so nothing that would
+    # lock the next visitor out is allowed on them (`refuse_if_demo` in deps.py). Empty outside the demo.
+    demo_accounts: list[str] = []
 
 
 @lru_cache

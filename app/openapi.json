@@ -4230,7 +4230,7 @@
     },
     "/me": {
       "delete": {
-        "description": "Delete the logged-in user's own account, confirmed with their current password.\n\nThis cannot be undone. Everything that identifies them is erased or anonymized in one\ntransaction (see `app/deletion.py` for exactly what), and every login of theirs stops working\nat once. A wrong password is `403 invalid_password`; an account without a password cannot be\nconfirmed yet (`409 reauthentication_unavailable`; Google/Apple accounts, step 53); the only\nowner of a studio that still has other members gets `409 transfer_ownership_first`, and a coach\nwith an upcoming class or a running series (in any studio) gets `409 coach_has_upcoming_classes`.",
+        "description": "Delete the logged-in user's own account, confirmed with their current password.\n\nThis cannot be undone. Everything that identifies them is erased or anonymized in one\ntransaction (see `app/deletion.py` for exactly what), and every login of theirs stops working\nat once. A wrong password is `403 invalid_password`; an account without a password cannot be\nconfirmed yet (`409 reauthentication_unavailable`; Google/Apple accounts, step 53); the only\nowner of a studio that still has other members gets `409 transfer_ownership_first`, and a coach\nwith an upcoming class or a running series (in any studio) gets `409 coach_has_upcoming_classes`.\nA shared login of the public demo is `403 demo_account`.",
         "operationId": "delete_me_me_delete",
         "requestBody": {
           "content": {
@@ -4340,7 +4340,7 @@
     },
     "/me/email": {
       "post": {
-        "description": "Mail a one-time link to the new address; the account's email changes only when it is opened.\n\nConfirmed with the current password: a wrong one is `403 invalid_password`, and an account\nwithout a password cannot confirm (`409 reauthentication_unavailable`). An address that is the\ncurrent one is `422 email_unchanged`; one that already belongs to an account is\n`409 email_taken` (the caller is logged in and has proven the password, so saying so is\nacceptable). Asking again replaces the earlier link. The link expires in 1 hour. A failed send\nis `502 email_failed` and leaves nothing behind.",
+        "description": "Mail a one-time link to the new address; the account's email changes only when it is opened.\n\nConfirmed with the current password: a wrong one is `403 invalid_password`, and an account\nwithout a password cannot confirm (`409 reauthentication_unavailable`). An address that is the\ncurrent one is `422 email_unchanged`; one that already belongs to an account is\n`409 email_taken` (the caller is logged in and has proven the password, so saying so is\nacceptable). Asking again replaces the earlier link. The link expires in 1 hour. A failed send\nis `502 email_failed` and leaves nothing behind. A shared login of the public demo is\n`403 demo_account`.",
         "operationId": "request_email_change_me_email_post",
         "requestBody": {
           "content": {
@@ -4420,7 +4420,7 @@
     },
     "/me/password": {
       "put": {
-        "description": "Change the logged-in user's own password, confirmed with the current one.\n\nEvery login of the account ends (all devices), and this device gets a fresh pair of tokens in\nthe answer so the person stays signed in here. A wrong current password is\n`403 invalid_password`; an account without a password cannot be confirmed\n(`409 reauthentication_unavailable`); a new password that breaks the rules is `422` with the\ncode from `password_rules.py`, and `422 password_unchanged` when it equals the current one.",
+        "description": "Change the logged-in user's own password, confirmed with the current one.\n\nEvery login of the account ends (all devices), and this device gets a fresh pair of tokens in\nthe answer so the person stays signed in here. A wrong current password is\n`403 invalid_password`; an account without a password cannot be confirmed\n(`409 reauthentication_unavailable`); a new password that breaks the rules is `422` with the\ncode from `password_rules.py`, and `422 password_unchanged` when it equals the current one. A\nshared login of the public demo is `403 demo_account`.",
         "operationId": "change_password_me_password_put",
         "requestBody": {
           "content": {
@@ -4604,7 +4604,7 @@
     },
     "/members/me": {
       "delete": {
-        "description": "Leave this studio. Any member, coach or owner. You are treated as a deleted user here and\nnowhere else, exactly as when an owner removes you: the coaching notes about you are erased,\nyour upcoming bookings cancelled (the waitlist moves up), your participant is renamed \"Deleted\nuser\" and detached from your account (past attendance and class reports stay, anonymously) and\nyour membership goes. Your account and your other studios are untouched.\n\nThe only owner cannot leave (`409 last_owner`): make someone else an owner first. A coach with\nan upcoming class or a running series is `409 coach_has_upcoming_classes`: give those classes\nto another coach first.",
+        "description": "Leave this studio. Any member, coach or owner. You are treated as a deleted user here and\nnowhere else, exactly as when an owner removes you: the coaching notes about you are erased,\nyour upcoming bookings cancelled (the waitlist moves up), your participant is renamed \"Deleted\nuser\" and detached from your account (past attendance and class reports stay, anonymously) and\nyour membership goes. Your account and your other studios are untouched.\n\nThe only owner cannot leave (`409 last_owner`): make someone else an owner first. A coach with\nan upcoming class or a running series is `409 coach_has_upcoming_classes`: give those classes\nto another coach first. A shared login of the public demo is `403 demo_account`.",
         "operationId": "leave_studio_members_me_delete",
         "parameters": [
           {
@@ -4652,7 +4652,7 @@
     },
     "/members/{user_id}": {
       "delete": {
-        "description": "Remove someone from this studio. Owner only. They are treated as a deleted user here and\nnowhere else: the coaching notes about them are erased, their upcoming bookings cancelled (the\nwaitlist moves up), their participant is renamed \"Deleted user\" and detached from the account\n(past attendance and class reports stay, anonymously) and their membership goes. Their account\nand their other studios are untouched. A new invite later starts them as a new participant.\n\nSomeone who is not a member of this studio is `404 member_not_found`. You cannot remove\nyourself (`409 cannot_remove_yourself`). The only owner cannot be removed (`409 last_owner`),\nwhich only comes up when two owners remove each other at the same moment. A coach with an\nupcoming class or a running series is `409 coach_has_upcoming_classes`.",
+        "description": "Remove someone from this studio. Owner only. They are treated as a deleted user here and\nnowhere else: the coaching notes about them are erased, their upcoming bookings cancelled (the\nwaitlist moves up), their participant is renamed \"Deleted user\" and detached from the account\n(past attendance and class reports stay, anonymously) and their membership goes. Their account\nand their other studios are untouched. A new invite later starts them as a new participant.\n\nSomeone who is not a member of this studio is `404 member_not_found`. You cannot remove\nyourself (`409 cannot_remove_yourself`). The only owner cannot be removed (`409 last_owner`),\nwhich only comes up when two owners remove each other at the same moment. A coach with an\nupcoming class or a running series is `409 coach_has_upcoming_classes`. A shared login of the\npublic demo is `403 demo_account`.",
         "operationId": "remove_member_members__user_id__delete",
         "parameters": [
           {
@@ -4710,7 +4710,7 @@
     },
     "/members/{user_id}/role": {
       "put": {
-        "description": "Change someone's role in this studio. Owner only; takes effect on their next request (the\nrole is read from the membership every time, so no login needs ending).\n\nSomeone who is not a member of this studio (or does not exist) is `404 member_not_found`.\nThe studio's only owner cannot be demoted (`409 last_owner`): make someone else an owner\nfirst. Taking the coach role from someone who teaches an upcoming class, or a series that\nstill generates classes, is `409 coach_has_upcoming_classes`: give those classes to another\ncoach first. Setting the role a member already has changes nothing.",
+        "description": "Change someone's role in this studio. Owner only; takes effect on their next request (the\nrole is read from the membership every time, so no login needs ending).\n\nSomeone who is not a member of this studio (or does not exist) is `404 member_not_found`.\nThe studio's only owner cannot be demoted (`409 last_owner`): make someone else an owner\nfirst. Taking the coach role from someone who teaches an upcoming class, or a series that\nstill generates classes, is `409 coach_has_upcoming_classes`: give those classes to another\ncoach first. Setting the role a member already has changes nothing. A shared login of the\npublic demo is `403 demo_account`.",
         "operationId": "change_role_members__user_id__role_put",
         "parameters": [
           {
