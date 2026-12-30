@@ -18,7 +18,7 @@ export function nextClasses(sessions: ScheduledSession[], now: number) {
 }
 
 /** The newest note a coach shared with the person, with the class it belongs to; null if there is none. */
-// ponytail: looked for among the pages loaded (the newest 20 classes), which is where the latest one is.
+// ponytail: looked for among the pages loaded, the last month or more; an older note may not show on Home.
 export function latestCoachNote(entries: TimelineEntry[], now: number): { entry: TimelineEntry; note: TimelineNote } | null {
   for (const entry of entries) {
     if (entry.status === "cancelled" || Date.parse(entry.starts_at) > now) continue;

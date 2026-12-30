@@ -58,6 +58,19 @@ export function mergePages(shown: TimelineEntry[], next: TimelineEntry[]): Timel
   return [...shown, ...next.filter((e) => !seen.has(e.session_id))];
 }
 
+const RECENT = 32 * 24 * 60 * 60_000; // any calendar month, and the extra hour when clocks go back
+
+/**
+ * Whether the pages loaded so far are enough to open a screen with. Classes still ahead come first,
+ * so one page may hold no past class at all: enough means back past the last month, or, for a
+ * screen about one class, that class.
+ */
+export function loadedEnough(items: TimelineEntry[], now: number, sessionId?: string): boolean {
+  if (sessionId) return items.some((e) => e.session_id === sessionId);
+  const oldest = items[items.length - 1];
+  return oldest !== undefined && Date.parse(oldest.starts_at) < now - RECENT;
+}
+
 /** The small line under a note: who wrote it, and for staff whether the member can read it. A
  * member's notes carry no flag, so theirs says only "From <name>". */
 export function noteMeta(t: Translator, note: Pick<TimelineNote, "author_name" | "shared_with_member">): string {

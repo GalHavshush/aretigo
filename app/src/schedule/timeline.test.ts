@@ -1,6 +1,6 @@
 import { makeTranslator } from "@/i18n/translate";
 
-import { entryStatus, mergePages, noteMeta, sharedNotes, statusLabel, type TimelineEntry } from "./timeline";
+import { entryStatus, loadedEnough, mergePages, noteMeta, sharedNotes, statusLabel, type TimelineEntry } from "./timeline";
 
 const t = makeTranslator("en");
 const NOW = Date.parse("2026-10-29T12:00:00Z");
@@ -45,6 +45,24 @@ test("a new page is added after the ones shown, and a class already shown is not
   expect(mergePages([a, b], [b, c]).map((e) => e.session_id)).toEqual(["a", "b", "c"]);
   expect(mergePages([], [a])).toEqual([a]);
   expect(mergePages([a], [])).toEqual([a]);
+});
+
+test("future classes alone are not enough: pages are loaded until they pass the last month", () => {
+  const at = (id: string, starts_at: string) => entry({ session_id: id, starts_at });
+  const ahead = at("ahead", "2026-11-05T12:00:00Z");
+  const thisMonth = at("recent", "2026-10-01T12:00:00Z");
+  const older = at("older", "2026-09-26T12:00:00Z");
+  expect(loadedEnough([], NOW)).toBe(false);
+  expect(loadedEnough([ahead], NOW)).toBe(false);
+  expect(loadedEnough([ahead, thisMonth], NOW)).toBe(false);
+  expect(loadedEnough([ahead, thisMonth, older], NOW)).toBe(true);
+});
+
+test("a screen about one class needs that class, however old it is", () => {
+  const older = entry({ session_id: "older", starts_at: "2026-01-01T12:00:00Z" });
+  const wanted = entry({ session_id: "wanted", starts_at: "2025-12-01T12:00:00Z" });
+  expect(loadedEnough([older], NOW, "wanted")).toBe(false);
+  expect(loadedEnough([older, wanted], NOW, "wanted")).toBe(true);
 });
 
 test("staff see who wrote a note and whether it is shared, a member sees who wrote it", () => {
