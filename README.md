@@ -108,6 +108,8 @@ Studios switch capabilities on through a `modules` list (for example `booking`).
 
 ## Architecture
 
+The [interactive wiki](https://aretigo-wiki.vercel.app) shows the screens, the data model and every request step by step, down to the source line.
+
 ```mermaid
 flowchart LR
     C[Client] -->|"Bearer token + X-Tenant-Id"| U[current_user<br/>verify JWT]
