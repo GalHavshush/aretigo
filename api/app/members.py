@@ -14,7 +14,7 @@ from app.attendance import CoachCtx, last_visits
 from app.class_types import OwnerCtx
 from app.db import get_session
 from app.deletion import erase_from_studio, teaches_upcoming_classes
-from app.deps import TenantCtx
+from app.deps import TenantCtx, refuse_if_demo
 from app.models import Membership, Participant, User
 
 router = APIRouter(prefix="/members", tags=["members"])
@@ -102,7 +102,8 @@ async def locked_membership(
     session: AsyncSession, tenant_id: uuid.UUID, user_id: uuid.UUID
 ) -> Membership:
     """The target's membership, read after the owner locks so it is current; or `404`. Someone
-    who is not a member of this studio (or does not exist) is one and the same answer."""
+    who is not a member of this studio (or does not exist) is one and the same answer. A shared
+    login of the public demo is `403 demo_account`: every caller is about to change or end it."""
     membership = await session.scalar(
         select(Membership)
         .where(Membership.tenant_id == tenant_id, Membership.user_id == user_id)
@@ -111,6 +112,7 @@ async def locked_membership(
     )
     if membership is None:
         raise HTTPException(status_code=404, detail="member_not_found")
+    refuse_if_demo(await session.get_one(User, user_id))
     return membership
 
 
@@ -148,7 +150,8 @@ async def change_role(
     The studio's only owner cannot be demoted (`409 last_owner`): make someone else an owner
     first. Taking the coach role from someone who teaches an upcoming class, or a series that
     still generates classes, is `409 coach_has_upcoming_classes`: give those classes to another
-    coach first. Setting the role a member already has changes nothing.
+    coach first. Setting the role a member already has changes nothing. A shared login of the
+    public demo is `403 demo_account`.
     """
     await lock_owners(session, ctx.tenant_id)
     membership = await locked_membership(session, ctx.tenant_id, user_id)
@@ -192,7 +195,7 @@ async def leave_studio(
 
     The only owner cannot leave (`409 last_owner`): make someone else an owner first. A coach with
     an upcoming class or a running series is `409 coach_has_upcoming_classes`: give those classes
-    to another coach first.
+    to another coach first. A shared login of the public demo is `403 demo_account`.
     """
     await erase_member(session, ctx.tenant_id, ctx.user.id)
     await session.commit()
@@ -214,7 +217,8 @@ async def remove_member(
     Someone who is not a member of this studio is `404 member_not_found`. You cannot remove
     yourself (`409 cannot_remove_yourself`). The only owner cannot be removed (`409 last_owner`),
     which only comes up when two owners remove each other at the same moment. A coach with an
-    upcoming class or a running series is `409 coach_has_upcoming_classes`.
+    upcoming class or a running series is `409 coach_has_upcoming_classes`. A shared login of the
+    public demo is `403 demo_account`.
     """
     if user_id == ctx.user.id:
         raise HTTPException(status_code=409, detail="cannot_remove_yourself")

@@ -11,7 +11,8 @@ export type ProfileOutcome =
   | "emailTaken"
   | "emailUnchanged"
   | "emailFailed"
-  | "noPassword";
+  | "noPassword"
+  | "demo";
 
 /** A name can be saved when it is not blank and is not the one already saved. */
 export const canSaveName = (name: string, saved: string) => name.trim() !== "" && name.trim() !== saved;
@@ -27,6 +28,7 @@ export const canChangeEmail = (email: string, password: string) =>
 /** What a refused `PUT /me/password` or `POST /me/email` is called, from the status and the `detail` code. */
 export function profileOutcome(status: number, detail: unknown): ProfileOutcome {
   if (status === 403 && detail === "invalid_password") return "wrongPassword";
+  if (status === 403 && detail === "demo_account") return "demo";
   if (status === 409 && detail === "reauthentication_unavailable") return "noPassword";
   if (status === 409 && detail === "email_taken") return "emailTaken";
   if (status === 404 && detail === "email_change_not_found") return "linkDead";
@@ -52,6 +54,8 @@ export function profileMessage(t: Translator, outcome: ProfileOutcome): string |
       return t("profile.emailFailed");
     case "noPassword":
       return t("profile.noPassword");
+    case "demo":
+      return t("common.demoAccount");
     default:
       return resetMessage(t, outcome);
   }

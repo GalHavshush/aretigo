@@ -516,6 +516,7 @@ export interface paths {
          *     confirmed yet (`409 reauthentication_unavailable`; Google/Apple accounts, step 53); the only
          *     owner of a studio that still has other members gets `409 transfer_ownership_first`, and a coach
          *     with an upcoming class or a running series (in any studio) gets `409 coach_has_upcoming_classes`.
+         *     A shared login of the public demo is `403 demo_account`.
          */
         delete: operations["delete_me_me_delete"];
         options?: never;
@@ -551,7 +552,8 @@ export interface paths {
          *     current one is `422 email_unchanged`; one that already belongs to an account is
          *     `409 email_taken` (the caller is logged in and has proven the password, so saying so is
          *     acceptable). Asking again replaces the earlier link. The link expires in 1 hour. A failed send
-         *     is `502 email_failed` and leaves nothing behind.
+         *     is `502 email_failed` and leaves nothing behind. A shared login of the public demo is
+         *     `403 demo_account`.
          */
         post: operations["request_email_change_me_email_post"];
         delete?: never;
@@ -603,7 +605,8 @@ export interface paths {
          *     the answer so the person stays signed in here. A wrong current password is
          *     `403 invalid_password`; an account without a password cannot be confirmed
          *     (`409 reauthentication_unavailable`); a new password that breaks the rules is `422` with the
-         *     code from `password_rules.py`, and `422 password_unchanged` when it equals the current one.
+         *     code from `password_rules.py`, and `422 password_unchanged` when it equals the current one. A
+         *     shared login of the public demo is `403 demo_account`.
          */
         put: operations["change_password_me_password_put"];
         post?: never;
@@ -683,7 +686,7 @@ export interface paths {
          *
          *     The only owner cannot leave (`409 last_owner`): make someone else an owner first. A coach with
          *     an upcoming class or a running series is `409 coach_has_upcoming_classes`: give those classes
-         *     to another coach first.
+         *     to another coach first. A shared login of the public demo is `403 demo_account`.
          */
         delete: operations["leave_studio_members_me_delete"];
         options?: never;
@@ -712,7 +715,8 @@ export interface paths {
          *     Someone who is not a member of this studio is `404 member_not_found`. You cannot remove
          *     yourself (`409 cannot_remove_yourself`). The only owner cannot be removed (`409 last_owner`),
          *     which only comes up when two owners remove each other at the same moment. A coach with an
-         *     upcoming class or a running series is `409 coach_has_upcoming_classes`.
+         *     upcoming class or a running series is `409 coach_has_upcoming_classes`. A shared login of the
+         *     public demo is `403 demo_account`.
          */
         delete: operations["remove_member_members__user_id__delete"];
         options?: never;
@@ -737,7 +741,8 @@ export interface paths {
          *     The studio's only owner cannot be demoted (`409 last_owner`): make someone else an owner
          *     first. Taking the coach role from someone who teaches an upcoming class, or a series that
          *     still generates classes, is `409 coach_has_upcoming_classes`: give those classes to another
-         *     coach first. Setting the role a member already has changes nothing.
+         *     coach first. Setting the role a member already has changes nothing. A shared login of the
+         *     public demo is `403 demo_account`.
          */
         put: operations["change_role_members__user_id__role_put"];
         post?: never;

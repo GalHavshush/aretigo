@@ -13,6 +13,7 @@ export type PersonOutcome =
   | "gone"
   | "self"
   | "notOwner"
+  | "demo"
   | "unreachable"
   | "error";
 
@@ -21,6 +22,7 @@ export function personOutcome(status: number, detail: unknown): PersonOutcome {
   if (status === 409 && detail === "coach_has_upcoming_classes") return "coachBusy";
   if (status === 409 && detail === "cannot_remove_yourself") return "self";
   if (status === 404) return "gone";
+  if (status === 403 && detail === "demo_account") return "demo";
   if (status === 403) return "notOwner";
   return "error";
 }
@@ -40,6 +42,8 @@ export function personMessage(t: Translator, outcome: PersonOutcome): string | n
       return t("person.self");
     case "notOwner":
       return t("person.notOwner");
+    case "demo":
+      return t("common.demoAccount");
     case "unreachable":
       return t("common.cantReach");
     case "error":

@@ -17,13 +17,14 @@ test("each refusal of the server has its own outcome", () => {
   expect(personOutcome(409, "cannot_remove_yourself")).toBe("self");
   expect(personOutcome(404, "member_not_found")).toBe("gone");
   expect(personOutcome(403, "insufficient_role")).toBe("notOwner");
+  expect(personOutcome(403, "demo_account")).toBe("demo");
   expect(personOutcome(500, undefined)).toBe("error");
 });
 
 test("success has no message, every other outcome has one", () => {
   const t = makeTranslator("en");
   expect(personMessage(t, "ok")).toBeNull();
-  for (const o of ["lastOwner", "coachBusy", "gone", "self", "notOwner", "unreachable", "error"] as const) {
+  for (const o of ["lastOwner", "coachBusy", "gone", "self", "notOwner", "demo", "unreachable", "error"] as const) {
     expect(personMessage(t, o)).toEqual(expect.any(String));
   }
 });

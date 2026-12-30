@@ -20,7 +20,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.auth import lock_user, revoke_all_families
 from app.config import get_settings
 from app.db import get_session
-from app.deps import CurrentUser
+from app.deps import CurrentUser, refuse_if_demo
 from app.mailer import Email, MailerDep
 from app.models import EmailChange, Invite, User
 from app.security import generate_refresh_token, hash_refresh_token, verify_password
@@ -73,8 +73,10 @@ async def request_email_change(
     current one is `422 email_unchanged`; one that already belongs to an account is
     `409 email_taken` (the caller is logged in and has proven the password, so saying so is
     acceptable). Asking again replaces the earlier link. The link expires in 1 hour. A failed send
-    is `502 email_failed` and leaves nothing behind.
+    is `502 email_failed` and leaves nothing behind. A shared login of the public demo is
+    `403 demo_account`.
     """
+    refuse_if_demo(user)
     if user.password_hash is None:
         raise HTTPException(status_code=409, detail="reauthentication_unavailable")
     if not await run_in_threadpool(verify_password, body.current_password, user.password_hash):

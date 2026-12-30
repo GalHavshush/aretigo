@@ -8,6 +8,7 @@ export const en = {
   "common.cancel": "Cancel",
   "common.ok": "OK",
   "common.cancelled": "Cancelled",
+  "common.demoAccount": "This is a shared demo account, so this is switched off.",
   "crash.title": "Something broke",
   "crash.body": "This screen couldn't be shown.",
   "crash.home": "Go to Home",

@@ -22,6 +22,7 @@ test("the email changes only with an address-shaped one and the current password
 
 test("each refusal of the server has its own outcome", () => {
   expect(profileOutcome(403, "invalid_password")).toBe("wrongPassword");
+  expect(profileOutcome(403, "demo_account")).toBe("demo");
   expect(profileOutcome(409, "reauthentication_unavailable")).toBe("noPassword");
   expect(profileOutcome(409, "email_taken")).toBe("emailTaken");
   expect(profileOutcome(404, "email_change_not_found")).toBe("linkDead");
@@ -35,7 +36,7 @@ test("each refusal of the server has its own outcome", () => {
 
 test("every refusal has a message, in both languages", () => {
   const outcomes: ProfileOutcome[] = [
-    "wrongPassword", "unchanged", "emailTaken", "emailUnchanged", "emailFailed", "noPassword",
+    "wrongPassword", "unchanged", "emailTaken", "emailUnchanged", "emailFailed", "noPassword", "demo",
     "tooShort", "needsSymbol", "unreachable", "error",
   ];
   for (const language of ["en", "he"] as const) {

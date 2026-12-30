@@ -11,6 +11,7 @@ export const he: Dictionary = {
   "common.cancel": "ביטול",
   "common.ok": "אישור",
   "common.cancelled": "בוטל",
+  "common.demoAccount": "זה חשבון הדגמה משותף, ולכן הפעולה הזו כבויה.",
   "crash.title": "משהו נשבר",
   "crash.body": "לא הצלחנו להציג את המסך הזה.",
   "crash.home": "למסך הבית",

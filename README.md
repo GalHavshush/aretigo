@@ -106,7 +106,7 @@ The API has about 1,000 tests and runs in CI against a real Postgres, never mock
 
 ## Roadmap
 
-The coaching core, the Expo app (schedule, booking, attendance, reports, timelines, weekly classes, groups, Hebrew and right-to-left) and the studio screens are built. The app also runs in a browser, hosted on Vercel and Neon (see [Hosting](#hosting)). Next: make the shared demo logins safe, reset the demo every night, and deploy from CI.
+The coaching core, the Expo app (schedule, booking, attendance, reports, timelines, weekly classes, groups, Hebrew and right-to-left) and the studio screens are built. The app also runs in a browser, hosted on Vercel and Neon (see [Hosting](#hosting)). Next: reset the demo every night, and deploy from CI.
 
 <details>
 <summary><b>Project structure</b></summary>
@@ -159,11 +159,11 @@ api/                         FastAPI backend (Python, managed with uv)
 │   ├── studios.py           POST /studios (no login: opens a studio with its first group and an account for its owner, in one transaction, and returns login tokens; the slug comes from the name, with a random ending when it is taken; an email that has an account is a 409)
 │   ├── tenant.py            GET /tenant (the studio named by X-Tenant-Id, with its enabled modules) and PATCH /tenant (an owner changes name, timezone, modules)
 │   ├── me.py                GET /me (profile + studio memberships of the logged-in user), PATCH /me (change the name), PUT /me/password (change the password), DELETE /me (delete the account, confirmed with the password)
-│   ├── deps.py              shared dependencies: current_user (verifies the Bearer token), TenantCtx (X-Tenant-Id + membership role), require_role (owner > coach > member), require_module (studio has the module on), is_staff (coach or owner)
+│   ├── deps.py              shared dependencies: current_user (verifies the Bearer token), TenantCtx (X-Tenant-Id + membership role), require_role (owner > coach > member), require_module (studio has the module on), is_staff (coach or owner), refuse_if_demo (a shared demo login cannot be changed or removed)
 │   ├── export_openapi.py    writes the API's OpenAPI schema to a file (python -m app.export_openapi; used by the app's npm run gen:api)
 │   ├── text.py              rules shared by every stored free-text field (no NUL characters)
 │   ├── deletion.py          what deleting an account erases, anonymizes and keeps (the policy, in one place)
-│   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET, CRON_SECRET, the mail settings SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, EMAIL_FROM, which default to Mailpit, INVITE_LINK_BASE and RESET_LINK_BASE)
+│   ├── config.py            settings read from the environment / .env (DATABASE_URL, JWT_SECRET, CRON_SECRET, the mail settings SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASSWORD, EMAIL_FROM, which default to Mailpit, INVITE_LINK_BASE and RESET_LINK_BASE, and DEMO_ACCOUNTS)
 │   ├── db.py                async engine (checks a pooled connection before reusing it) and the per-request session dependency
 │   ├── push.py              push notifications: the outbox rows a waitlist promotion, a cancelled or moved class or a class report that is due writes (`queue_waitlist_promotions`, `queue_class_notices`, `queue_report_reminders`, `queue_rsvp_reminders`, text in the person's language) and `send_pending`, which the tick uses to send them through Expo (a `PushSender` interface behind `get_push_sender`)
 │   ├── push_tokens.py       PUT /me/push-tokens (remember this phone's Expo push token for the caller; a token another account held moves to them), DELETE /me/push-tokens (forget the caller's own)
@@ -233,3 +233,5 @@ npx vercel deploy --environment preview --yes   # staging
 npx vercel deploy --prod --yes                  # production
 ```
 Migrations are run first, by hand, against that environment's direct (not pooled) database address.
+
+The demo logins are shared, so the emails in `DEMO_ACCOUNTS` (a JSON list, empty everywhere else) cannot change their password or email, be deleted, change role, or leave or be removed from a studio: the API answers `403 demo_account`.
